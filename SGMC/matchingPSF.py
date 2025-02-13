@@ -22,6 +22,14 @@ def mkmodel(im,dx,dy,sig,q,pa):
 
     return model
 
+def twodgauss_grid(cen=7):
+    x = torch.arange(0, cen * 2, dtype=torch.float32)
+    y = x.unsqueeze(1)
+    return x, y
+
+X, Y = twodgauss_grid()
+
+
 def twodgauss(dx, dy, sig, q, pa, cen):
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
@@ -37,9 +45,7 @@ def twodgauss(dx, dy, sig, q, pa, cen):
     Returns:
         kernel: 2D Gaussian kernel (torch.tensor)
     """
-    # Create grid
-    x = torch.arange(0, cen * 2, dtype=torch.float64)
-    y = x.unsqueeze(1)
+
     # Define positions
     x0 = cen + dx
     y0 = cen + dy
@@ -53,7 +59,7 @@ def twodgauss(dx, dy, sig, q, pa, cen):
     b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * torch.sin(pa_rad) * torch.cos(pa_rad)
     c = torch.sin(pa_rad) ** 2 / sigx ** 2 + torch.cos(pa_rad) ** 2 / sigy ** 2
     # Apply main residual
-    z = a * (x - x0) ** 2 + b * (x - x0) * (y - y0) + c * (y - y0) ** 2
+    z = a * (X - x0) ** 2 + b * (X - x0) * (Y - y0) + c * (Y - y0) ** 2
     g = torch.exp(-0.5 * z)
     # Normalize the Gaussian
     g = g / torch.sum(g)
@@ -188,7 +194,7 @@ class LangevinOptimizer:
         self.min_temperature = 1e-4  # minimum temperature for LD
         self.temperature = temperature
         self.noise_scale = noise_scale
-        self.cycle_length = 500  # Length of annealing cycle
+        self.cycle_length = torch.tensor(500)  # Length of annealing cycle
         self.verbose = verbose
 
         # Parameter bounds
@@ -205,6 +211,9 @@ class LangevinOptimizer:
             'pa_k2': (0.0, 180.0)
         }
 
+
+
+
     def initialize_parameters(self):
         """
         Initialize the parameters to a simple Gaussian distribution with no ellipticity
@@ -215,7 +224,7 @@ class LangevinOptimizer:
             0, 0,  # dx1, dy1
             1, 1, 0.0,  # sig1, q1, pa1
             1, 1, 0.0,  # sig2, q1, pa2
-        ], dtype=torch.float64, requires_grad=True)
+        ], dtype=torch.float32, requires_grad=True)
         return params
 
 
@@ -250,13 +259,12 @@ class LangevinOptimizer:
         params = torch.stack(constrained_params)
         return params
 
-    def get_temperature(self, step, cycle_length=500):
+    def get_temperature(self, step, cycle_length=torch.tensor(500)):
         # Overall decay
         base_temp = self.initial_temperature * (0.99 ** (step // 100))
-
         # Add cyclic component
-        cycle_step = step % cycle_length
-        cos_factor = 0.5 * (1 + np.cos(np.pi * cycle_step / cycle_length))
+        cycle_step = torch.tensor(step % cycle_length)
+        cos_factor = 0.5 * (1 + torch.cos(torch.pi * cycle_step / cycle_length))
         temp_range = base_temp - self.min_temperature
 
         return self.min_temperature + temp_range * cos_factor
@@ -369,3 +377,29 @@ def twodgauss_np(dx, dy, sig, q, pa, cen):
 
     return g
 
+def main():
+    """
+    Run simple test for profiling purposes
+    """
+    size = 7  # size of psf image == 2 * size
+    noise_level = 1e-3  # Adjust this value to control noise amount
+
+    psf1 = torch.tensor(twodgauss_np(0, 0, 1, 1, 0, cen=size), dtype=torch.float64)
+    noise1 = noise_level * torch.randn_like(psf1)
+    psf1 = psf1 + noise1
+    psf2 = torch.tensor(twodgauss_np(0, 0, 1., 1, 0, cen=size), dtype=torch.float64)
+    noise2 = noise_level * torch.randn_like(psf2)
+    psf2 = psf2 + noise2
+
+    best_params = optimize_psf_langevin(psf1, psf2, img1_noise=noise_level, img2_noise=noise_level, n_steps=1000)
+    return best_params
+
+if __name__ == "__main__":
+    import torch.profiler
+
+    with torch.profiler.profile(
+            activities=[torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.CUDA],
+            record_shapes=True,
+            profile_memory=True
+    ) as prof:
+        main()
