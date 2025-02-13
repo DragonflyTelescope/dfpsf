@@ -5,6 +5,18 @@ This repository contains the base code and tests for PSF matching.
 The two different solvers (emcee-based and stochastic gradient monte carlo) can be found in the folders 
 emcee and SGMC, respectively. Each folder contains the source code for the solver and a series of toy problems.
 
+## Installation
+In order to use this code, please do the following after downloading this repo.
+
+1. Create the conda environment
+    ```bash 
+    conda env create -f environment.yml
+    ```
+2. Install the package
+    ```bash
+   pip install -e .
+   ```
+
 ## Toy Problems
 Before solving the problem on real data, we should have an algorithm (or maybe multiple) that can  be used to solve the following toy problems starting with Gaussian sources:
 
@@ -33,3 +45,6 @@ The code works as follows:
 After running the code `ePSF.create_espf.py`, you will have a psf for a tiled region. 
 
 Please note that we assume a constant background over the tiled region when creating the PSFs. 
+
+
+You can find a demo of this functionality in `demo.demo`.

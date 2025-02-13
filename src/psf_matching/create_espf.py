@@ -221,7 +221,7 @@ def create_epsf(image, save_path=None):
 
 # Example usage:
 if __name__ == "__main__":
-    image_path = "../data/org_cut1.fits"
+    image_path = "../../data/org_cut1.fits"
     image_data = fits.getdata(image_path)
     epsf, sources = calculate_psf(image_data)
 
