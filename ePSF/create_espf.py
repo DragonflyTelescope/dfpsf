@@ -5,6 +5,8 @@ from photutils.psf import extract_stars
 from photutils.psf import EPSFBuilder
 from astropy.nddata import NDData
 from astropy.io import fits
+from setuptools.sandbox import save_path
+
 
 def find_stars(image_data, fwhm=3.0, threshold=20.0):
     """
@@ -199,6 +201,23 @@ def plot_psf(image_data, epsf, save_path=None):
         plt.savefig(save_path)
     plt.show()
 
+def create_epsf(image, save_path=None):
+    """
+    Create an effective PSF model from an astronomical image
+    Args:
+        image: image in numpy array
+        save_path: path to save the PSF image (default None)
+
+    Returns:
+
+    """
+    epsf, sources = calculate_psf(image)
+
+    # Plot the PSF model
+    if save_path:
+        plot_psf(image, epsf, save_path=save_path)
+
+    return epsf.data, sources
 
 # Example usage:
 if __name__ == "__main__":

@@ -168,7 +168,7 @@ class LangevinOptimizer:
     Class for Langevin Dynamics optimizer
 
     """
-    def __init__(self, img1, img2, im1_noise, im2_noise, cen=7, n_steps=10000, step_size=1e-2, temperature=1e-2, noise_scale=1e-2, verbose=True):
+    def __init__(self, img1, img2, im1_noise, im2_noise, cen=7, n_steps=10000, step_size=1e-3, temperature=1e-2, noise_scale=1e-2, verbose=True):
         """
         Initialize the optimizer
         Args:
