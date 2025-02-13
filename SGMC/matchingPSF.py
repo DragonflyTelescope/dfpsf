@@ -112,7 +112,7 @@ def size_penalty(sig_k1, sig_k2, q1, q2):
                  sig_k2**2 + q2**2)
     return total_size
 
-def log_likelihood(psf1, psf2, cen, params):
+def log_likelihood(psf1, psf2, cen, params, noise_level1=torch.tensor(1e-3), noise_level2=torch.tensor(1e-3)):
     """
     Calculate the log likelihood function with the appropriate penalities
 
@@ -121,6 +121,8 @@ def log_likelihood(psf1, psf2, cen, params):
         psf2: PSF 2 (torch.tensor)
         cen: center of Gaussian distribution
         params: parameters of the kernels (torch.tensor)
+        noise_level1: noise level of PSF 1 (torch.tensor)
+        noise_level2: noise level of PSF 2 (torch.tensor)
 
     Returns:
         log_likelihood: log likelihood function
@@ -133,14 +135,25 @@ def log_likelihood(psf1, psf2, cen, params):
     # Add image matching term but with small weight
     conv1 = convolve_fft(psf1, kernel1)
     conv2 = convolve_fft(psf2, kernel2)
-    noise_level = 1e-8  # TODO: INCLUDE IN CALCULATION
-    weighted_residual = (conv1 - conv2)# / noise_level
+    total_noise = torch.sqrt(noise_level1 ** 2 + noise_level2 ** 2)
+    # Scale noise relative to signal strength
+    signal_scale = torch.max(torch.abs(conv2))  # use conv2 as reference
+    effective_noise = total_noise * signal_scale
+    if total_noise > 1e-5:
+        weighted_residual = (conv1 - conv2) / effective_noise
+    else:  # Don't add noise because it will just inject numerical instability and the image is basically noise free
+        weighted_residual = (conv1 - conv2)
     n_pixels = torch.numel(weighted_residual)
     img_variance = torch.var(psf2)  # using img2 as reference since it's unscaled
     image_match_loss = torch.sum(weighted_residual ** 2) / (n_pixels * img_variance)
     # Combine losses
     size_penalty_loss = size_penalty(sig_k1, sig_k2, q1, q2)
-    total_loss = image_match_loss + 1e-2*size_penalty_loss
+    # Add a very weak regularization term that prefers one solution
+    # among the degenerate set
+    l1_strength = 1e-3
+    l2_strength = 1e-1
+    regularization = l1_strength * torch.sum(torch.abs(params)) + l2_strength * torch.sum(params ** 2)
+    total_loss = image_match_loss + 1e-1*size_penalty_loss + regularization
     return total_loss
 
 
@@ -149,26 +162,34 @@ class LangevinOptimizer:
     Class for Langevin Dynamics optimizer
 
     """
-    def __init__(self, img1, img2, cen=7, n_steps=10000, step_size=1e-3, temperature=1e-2, noise_scale=1e-2):
+    def __init__(self, img1, img2, im1_noise, im2_noise, cen=7, n_steps=10000, step_size=1e-2, temperature=1e-2, noise_scale=1e-2, verbose=True):
         """
         Initialize the optimizer
         Args:
             img1: image or initial psf (torch.tensor)
             img2: image or initial psf (torch.tensor)
+            im1_noise: noise level of PSF 1 (float)
+            im2_noise: noise level of PSF 2 (float)
             cen: center of Gaussian distribution
             n_steps: number of steps
             step_size: step size (learning rate)
             temperature: Langevin temperature
             noise_scale: noise level in Langevin Optimizer
+            verbose: boolean determining outputs (default True)
         """
         self.img1 = img1
         self.img2 = img2
+        self.img1_noise = torch.tensor(im1_noise)
+        self.img2_noise = torch.tensor(im2_noise)
         self.cen = cen
         self.n_steps = n_steps
         self.step_size = step_size
         self.initial_temperature = temperature
+        self.min_temperature = 1e-4  # minimum temperature for LD
         self.temperature = temperature
         self.noise_scale = noise_scale
+        self.cycle_length = 500  # Length of annealing cycle
+        self.verbose = verbose
 
         # Parameter bounds
         self.bounds = {
@@ -229,6 +250,17 @@ class LangevinOptimizer:
         params = torch.stack(constrained_params)
         return params
 
+    def get_temperature(self, step, cycle_length=500):
+        # Overall decay
+        base_temp = self.initial_temperature * (0.99 ** (step // 100))
+
+        # Add cyclic component
+        cycle_step = step % cycle_length
+        cos_factor = 0.5 * (1 + np.cos(np.pi * cycle_step / cycle_length))
+        temp_range = base_temp - self.min_temperature
+
+        return self.min_temperature + temp_range * cos_factor
+
     def optimize(self):
         """
         Run Langevin optimization using RMSprop
@@ -238,10 +270,21 @@ class LangevinOptimizer:
             best_loss (float)
         """
         params = self.initialize_parameters()
-        optimizer = torch.optim.RMSprop([params], lr=self.step_size, alpha=0.95, eps=1e-8)
+        optimizer = torch.optim.Adam([params],
+                                     lr=self.step_size,  # keep your current step size initially
+                                     betas=(0.9, 0.999),  # default momentum parameters
+                                     eps=1e-7)  # slightly larger eps for stability
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=self.cycle_length,  # cycle length
+            eta_min=1e-6  # minimum learning rate
+        )
         # Initialization
         best_loss = float('inf')
         best_params = None
+        recovery_threshold = 1.5  # if loss is 50% higher than best, reset
+        steps_since_best = 0
+        max_steps_recovery = 100  # wait this many steps before trying recovery
         # Go through number of steps
         for step in range(self.n_steps):
             optimizer.zero_grad()
@@ -249,7 +292,7 @@ class LangevinOptimizer:
             constrained_params = self.apply_bounds(params)
             loss = log_likelihood(
                 self.img1, self.img2, self.cen,
-                constrained_params  # Pass both to log_likelihood
+                constrained_params, self.img1_noise, self.img2_noise
             )
             if torch.isnan(loss):  # Check for NaN
                 print(f"NaN loss at step {step}")
@@ -258,24 +301,40 @@ class LangevinOptimizer:
             loss.backward()  # Back propogation
             torch.nn.utils.clip_grad_norm_([params], max_norm=0.1)  # Clip gradients
             noise = torch.randn_like(params) * np.sqrt(2 * self.temperature * self.step_size) * self.noise_scale
-            self.temperature = self.initial_temperature * (0.99 ** (step // 100))
+            self.temperature = self.get_temperature(step, self.cycle_length)
             with torch.no_grad():
                 params.grad += noise / self.step_size
             optimizer.step()  # Update parameters
+            scheduler.step(loss)
             current_loss = loss.item()
             # Check for improvement
             if current_loss < best_loss:
                 best_loss = current_loss
                 best_params = constrained_params.detach().clone()
-            if step % 100 == 0:
+                steps_since_best = 0
+            else:
+                steps_since_best += 1
+                # Check if we need recovery
+                if (steps_since_best > max_steps_recovery and
+                        loss > best_loss * recovery_threshold):
+                    # Reset to best parameters
+                    params.data = best_params.clone()
+                    # Optionally reset optimizer state
+                    optimizer = torch.optim.Adam([params], lr=self.step_size, betas=(0.9, 0.999), eps=1e-7)
+                    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,
+                                                                            T_max=250,  # cycle length
+                                                                            eta_min=1e-6  # minimum learning rate
+                                                                            )
+                    steps_since_best = 0
+            if step % 100 == 0 and self.verbose:
                 print(f"Step {step}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
 
         return best_params, best_loss  # Returns tuple of (params, sig_target_maj)
 
 
-def optimize_psf_langevin(img1, img2, cen=7, n_steps=1000):
+def optimize_psf_langevin(img1, img2, img1_noise, img2_noise, cen=7, n_steps=1000):
     """Wrapper function for easy use"""
-    optimizer = LangevinOptimizer(img1, img2, cen, n_steps)
+    optimizer = LangevinOptimizer(img1, img2, img1_noise, img2_noise, cen, n_steps)
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss
 
