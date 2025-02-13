@@ -1,0 +1,312 @@
+import torch
+import torch.nn.functional as F
+import numpy as np
+
+
+def mkmodel(im,dx,dy,sig,q,pa):
+    """
+    Create two dimensional Gaussian and apply convolution
+    Args:
+        im: image or initial psf (torch.tensor)
+        dx: shift in x direction
+        dy: shift in y direction
+        sig: sigma of Gaussian distribution
+        q: ellipticity of Gaussian distribution
+        pa: position angle of Gaussian distribution
+
+    Returns:
+        model: convolved model (torch.tensor)
+    """
+    kernel = twodgauss(dx,dy,sig,q,pa,7)
+    model = convolve(im,kernel)
+
+    return model
+
+def twodgauss(dx, dy, sig, q, pa, cen):
+    """
+    Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
+
+    Args:
+        dx: shift in x direction
+        dy: shift in y direction
+        sig: sigma of Gaussian distribution
+        q: ellipticity of Gaussian distribution
+        pa: position angle of Gaussian distribution
+        cen: center of Gaussian distribution
+
+    Returns:
+        kernel: 2D Gaussian kernel (torch.tensor)
+    """
+    # Create grid
+    x = torch.arange(0, cen * 2, dtype=torch.float64)
+    y = x.unsqueeze(1)
+    # Define positions
+    x0 = cen + dx
+    y0 = cen + dy
+    # Calculate sigma x and y
+    sigx = sig / torch.sqrt(q)
+    sigy = sig * torch.sqrt(q)
+    # Update position angle
+    pa_rad = pa / 180.0 * torch.pi
+    # Calculate coefficients
+    a = torch.cos(pa_rad) ** 2 / sigx ** 2 + torch.sin(pa_rad) ** 2 / sigy ** 2
+    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * torch.sin(pa_rad) * torch.cos(pa_rad)
+    c = torch.sin(pa_rad) ** 2 / sigx ** 2 + torch.cos(pa_rad) ** 2 / sigy ** 2
+    # Apply main residual
+    z = a * (x - x0) ** 2 + b * (x - x0) * (y - y0) + c * (y - y0) ** 2
+    g = torch.exp(-0.5 * z)
+    # Normalize the Gaussian
+    g = g / torch.sum(g)
+    return g
+
+def convolve(image, kernel):
+   """
+   Applies 2D convolution while conserving the flux
+
+   Args:
+       image: image or initial psf (torch.tensor)
+       kernel: 2D convolution kernel (torch.tensor)
+
+   Returns:
+        convolved image (torch.tensor)
+   """
+   kernel = kernel.unsqueeze(0).unsqueeze(0)  # Add channel dimensions
+   conv = F.conv2d(image.unsqueeze(0).unsqueeze(0), kernel, padding='same').squeeze()
+   # Rescale to preserve total flux
+   flux_ratio = torch.sum(image) / torch.sum(conv)
+   return conv*flux_ratio
+
+def convolve_fft(image, kernel):
+    """
+    Applies 2D convolution while conserving the flux using a fast fourier transform
+
+    Args:
+        image: image or initial psf (torch.tensor)
+        kernel: kernel (torch.tensor)
+
+    Returns:
+        convolved image (torch.tensor)
+    """
+    # Pad kernel to image size
+    padded_kernel = F.pad(kernel, (0, image.shape[1] - kernel.shape[1],
+                                   0, image.shape[0] - kernel.shape[0]))
+
+    # Perform FFT convolution
+    fft_1 = torch.fft.rfft2(image)
+    fft_2 = torch.fft.rfft2(padded_kernel)
+    return torch.fft.irfft2(fft_1 * fft_2)
+
+def size_penalty(sig_k1, sig_k2, q1, q2):
+    """
+    Penalize large PSFs and kernels
+
+    Args:
+        sig_k1: kernel size 1 (torch.tensor)
+        sig_k2: kernel size 2 (torch.tensor)
+        q1: ellipticity of Gaussian distribution 1
+        q2: ellipticity of Gaussian distribution 2
+    """
+    # Sum of all widths squared to penalize large values more heavily
+    total_size = (
+                 sig_k1**2 + q1**2 +
+                 sig_k2**2 + q2**2)
+    return total_size
+
+def log_likelihood(psf1, psf2, cen, params):
+    """
+    Calculate the log likelihood function with the appropriate penalities
+
+    Args:
+        psf1: PSF 1 (torch.tensor)
+        psf2: PSF 2 (torch.tensor)
+        cen: center of Gaussian distribution
+        params: parameters of the kernels (torch.tensor)
+
+    Returns:
+        log_likelihood: log likelihood function
+    """
+    # Unpack parameters
+    dx1, dy1, sig_k1, q1, pa_k1, sig_k2, q2, pa_k2 = params
+    # Image matching term with scale and offset
+    kernel1 = twodgauss(dx1, dy1, sig_k1, q1, pa_k1, cen)
+    kernel2 = twodgauss(0, 0, sig_k2, q2, pa_k2, cen)
+    # Add image matching term but with small weight
+    conv1 = convolve_fft(psf1, kernel1)
+    conv2 = convolve_fft(psf2, kernel2)
+    noise_level = 1e-8  # TODO: INCLUDE IN CALCULATION
+    weighted_residual = (conv1 - conv2)# / noise_level
+    n_pixels = torch.numel(weighted_residual)
+    img_variance = torch.var(psf2)  # using img2 as reference since it's unscaled
+    image_match_loss = torch.sum(weighted_residual ** 2) / (n_pixels * img_variance)
+    # Combine losses
+    size_penalty_loss = size_penalty(sig_k1, sig_k2, q1, q2)
+    total_loss = image_match_loss + 1e-2*size_penalty_loss
+    return total_loss
+
+
+class LangevinOptimizer:
+    """
+    Class for Langevin Dynamics optimizer
+
+    """
+    def __init__(self, img1, img2, cen=7, n_steps=10000, step_size=1e-3, temperature=1e-2, noise_scale=1e-2):
+        """
+        Initialize the optimizer
+        Args:
+            img1: image or initial psf (torch.tensor)
+            img2: image or initial psf (torch.tensor)
+            cen: center of Gaussian distribution
+            n_steps: number of steps
+            step_size: step size (learning rate)
+            temperature: Langevin temperature
+            noise_scale: noise level in Langevin Optimizer
+        """
+        self.img1 = img1
+        self.img2 = img2
+        self.cen = cen
+        self.n_steps = n_steps
+        self.step_size = step_size
+        self.initial_temperature = temperature
+        self.temperature = temperature
+        self.noise_scale = noise_scale
+
+        # Parameter bounds
+        self.bounds = {
+            'dx1': (-2.5, 2.5),
+            'dy1': (-2.5, 2.5),
+            # Kernel 1
+            'sig_k1': (0.01, 1.0),
+            'q1': (0.01, 1.0),
+            'pa_k1': (0.0, 180.0),
+            # Kernel 2
+            'sig_k2': (0.01, 1.0),
+            'q2': (0.01, 1.0),
+            'pa_k2': (0.0, 180.0)
+        }
+
+    def initialize_parameters(self):
+        """
+        Initialize the parameters to a simple Gaussian distribution with no ellipticity
+        Returns:
+            parameters (torch.tensor)
+        """
+        params = torch.tensor([
+            0, 0,  # dx1, dy1
+            1, 1, 0.0,  # sig1, q1, pa1
+            1, 1, 0.0,  # sig2, q1, pa2
+        ], dtype=torch.float64, requires_grad=True)
+        return params
+
+
+    def apply_bounds(self, params):
+        """
+        Apply constraints:
+        1. position angle must be within 360 degrees
+        2. bounds defined in __init__ for each parameter
+
+        Args:
+            params: initial parameters (torch.tensor)
+
+        Returns:
+            constrained parameters (torch.tensor)
+        """
+        names = ['dx1', 'dy1',
+                 'sig_k1', 'q1', 'pa_k1',
+                 'sig_k2', 'q2', 'pa_k2']
+
+        constrained_params = []
+        for param, name in zip(params, names):
+            if 'pa' in name:
+                # Handle position angles differently
+                constrained = (torch.atan2(torch.sin(param), torch.cos(param)) + np.pi) * 180 / np.pi
+            else:
+                # Regular sigmoid bounds for other parameters
+                lower, upper = self.bounds[name]
+                range_size = upper - lower
+                constrained = lower + range_size * torch.sigmoid(param)
+            constrained_params.append(constrained)
+
+        params = torch.stack(constrained_params)
+        return params
+
+    def optimize(self):
+        """
+        Run Langevin optimization using RMSprop
+
+        Returns:
+            best_params (torch.tensor)
+            best_loss (float)
+        """
+        params = self.initialize_parameters()
+        optimizer = torch.optim.RMSprop([params], lr=self.step_size, alpha=0.95, eps=1e-8)
+        # Initialization
+        best_loss = float('inf')
+        best_params = None
+        # Go through number of steps
+        for step in range(self.n_steps):
+            optimizer.zero_grad()
+            # Unpack both returns from apply_bounds
+            constrained_params = self.apply_bounds(params)
+            loss = log_likelihood(
+                self.img1, self.img2, self.cen,
+                constrained_params  # Pass both to log_likelihood
+            )
+            if torch.isnan(loss):  # Check for NaN
+                print(f"NaN loss at step {step}")
+                print("Parameters:", constrained_params)
+                break
+            loss.backward()  # Back propogation
+            torch.nn.utils.clip_grad_norm_([params], max_norm=0.1)  # Clip gradients
+            noise = torch.randn_like(params) * np.sqrt(2 * self.temperature * self.step_size) * self.noise_scale
+            self.temperature = self.initial_temperature * (0.99 ** (step // 100))
+            with torch.no_grad():
+                params.grad += noise / self.step_size
+            optimizer.step()  # Update parameters
+            current_loss = loss.item()
+            # Check for improvement
+            if current_loss < best_loss:
+                best_loss = current_loss
+                best_params = constrained_params.detach().clone()
+            if step % 100 == 0:
+                print(f"Step {step}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
+
+        return best_params, best_loss  # Returns tuple of (params, sig_target_maj)
+
+
+def optimize_psf_langevin(img1, img2, cen=7, n_steps=1000):
+    """Wrapper function for easy use"""
+    optimizer = LangevinOptimizer(img1, img2, cen, n_steps)
+    best_params, best_loss = optimizer.optimize()
+    return best_params, best_loss
+
+def twodgauss_np(dx, dy, sig, q, pa, cen):
+    """
+    Creates a 2D elliptical Gaussian kernel. This is identical to the torch implementation but with numpy for plotting purposes.
+    """
+    # Create coordinate grid centered on the Gaussian
+    x = np.arange(0, cen * 2, dtype=np.float32)
+    y = x[:,np.newaxis]
+
+    x0 = cen + dx
+    y0 = cen + dy
+
+    # Calculate sigma components
+    sigx = sig / np.sqrt(q)
+    sigy = sig * np.sqrt(q)
+
+    pa_rad = pa / 180.0 * np.pi  # Convert position angle to radians
+
+    # Compute Gaussian parameters
+    a = np.cos(pa_rad) ** 2 / sigx ** 2 + np.sin(pa_rad) ** 2 / sigy ** 2
+    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * np.sin(pa_rad) * np.cos(pa_rad)
+    c = np.sin(pa_rad) ** 2 / sigx ** 2 + np.cos(pa_rad) ** 2 / sigy ** 2
+
+    # Calculate the 2D Gaussian
+    z = a * (x - x0) ** 2 + b * (x - x0) * (y - y0) + c * (y - y0) ** 2
+    g = np.exp(-0.5 * z)
+
+    # Normalize the Gaussian
+    g = g / np.sum(g)
+
+    return g
+
