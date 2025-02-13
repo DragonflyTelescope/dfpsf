@@ -20,3 +20,16 @@ Before solving the problem on real data, we should have an algorithm (or maybe m
 
 The results of these tests are in the notebooks starting with `toy` in both solver folders. The results clearly indicate that the SGMC algorithm
 is less dependent on the initial conditions and thus better suited for this problem.
+
+
+## PSF Calculation
+In order to use the PSF matching tool in real data, we need a method for extracting the PSF from an image (or a tile of an image).
+To do this, we use the `photutils` library. 
+The code works as follows:
+1. Using DAOStarFinder, find all the stars in the image
+2. Use `photutils.psf.extract_stars` to extract the psfs from the stars
+3. Use `photutils.psf.EPSFBuilder` to create the final ePSF
+
+After running the code `ePSF.create_espf.py`, you will have a psf for a tiled region. 
+
+Please note that we assume a constant background over the tiled region when creating the PSFs. 
