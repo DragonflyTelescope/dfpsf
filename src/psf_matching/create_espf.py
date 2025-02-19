@@ -1,11 +1,65 @@
 import numpy as np
-from astropy.stats import sigma_clipped_stats
+from astropy.stats import sigma_clipped_stats, sigma_clip
 from photutils.detection import DAOStarFinder
 from photutils.psf import extract_stars
 from photutils.psf import EPSFBuilder
 from astropy.nddata import NDData
 from astropy.io import fits
 from scipy.spatial.distance import pdist, squareform
+
+
+def clean_morphology_params(table, sigma=2.0):
+    """
+    Remove outliers from morphological parameters using dynamic sigma clipping
+    based on the population statistics.
+
+    Parameters:
+    -----------
+    table : astropy.table.Table
+        Table containing morphological parameters
+    sigma : float
+        Number of standard deviations to use for population-based clipping
+
+    Returns:
+    --------
+    cleaned_table : astropy.table.Table
+        New table with outliers removed
+    """
+    # Make a copy of the table
+    cleaned_table = table.copy()
+
+    # Parameters to clean
+    params = ['roundness1', 'roundness2', 'sharpness']
+
+    # Create a mask that starts as all True
+    total_mask = np.ones(len(table), dtype=bool)
+
+    # Print initial stats
+    print(f"Starting with {len(table)} sources")
+
+    for param in params:
+        # Get robust statistics of the parameter distribution
+        mean, median, std = sigma_clipped_stats(table[param])
+
+        # Create dynamic threshold based on population statistics
+        mask = (np.abs(table[param] - median) < sigma * std)
+
+        # Print stats for this parameter
+        n_removed_param = np.sum(~mask)
+        print(f"{param}: median={median:.3f}, std={std:.3f}, removed {n_removed_param} sources")
+
+        # Combine with existing mask
+        total_mask &= mask
+
+    # Apply the final mask
+    cleaned_table = table[total_mask]
+
+    # Print final statistics
+    n_removed = len(table) - len(cleaned_table)
+    print(f"\nTotal: removed {n_removed} sources ({n_removed / len(table) * 100:.1f}% of data)")
+    print(f"Kept {len(cleaned_table)} sources")
+
+    return cleaned_table
 
 
 def estimate_fwhm(image_data, n_stars=10):
@@ -207,34 +261,50 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
         (sources['peak'] / std > min_snr)  # SNR-based filtering
         ]
 
-    def deblend_close_sources(sources, min_separation):
-        if len(sources) == 0:
-            return sources
+    def remove_close_sources(sources, min_separation):
+        """
+        Remove any sources that are too close to another source
 
+        Parameters
+        ----------
+        sources : astropy.table.Table
+            Source catalog with xcentroid and ycentroid columns
+        min_separation : float
+            Minimum allowed separation in pixels
+
+        Returns
+        -------
+        astropy.table.Table
+            Filtered source catalog
+        """
+        # Get positions
         positions = np.column_stack([sources['xcentroid'], sources['ycentroid']])
+
+        # Calculate all pairwise distances
         distances = squareform(pdist(positions))
 
-        close_pairs = np.where(distances < min_separation)
+        # Set diagonal to infinity to avoid self-matches
+        np.fill_diagonal(distances, np.inf)
 
-        for idx1, idx2 in zip(*close_pairs):
-            if idx1 < idx2:  # Avoid double counting
-                # Keep both if they're similar brightness
-                if abs(sources['peak'][idx1] - sources['peak'][idx2]) < std:
-                    continue
+        # Find sources that are too close to any other source
+        too_close = np.any(distances < min_separation, axis=1)
 
-                if sources['peak'][idx1] > sources['peak'][idx2]:
-                    sources.remove_row(idx2)
-                else:
-                    sources.remove_row(idx1)
+        # Keep only sources that aren't too close
+        clean_sources = sources[~too_close]
 
-        return sources
+        print(f"Removed {np.sum(too_close)} sources that were too close to others")
+        print(f"Kept {len(clean_sources)} sources")
+
+        return clean_sources
 
     # Deblend with larger minimum separation
-    deblended_sources = deblend_close_sources(good_sources, min_separation=fwhm)
+    clean_sources = remove_close_sources(good_sources, min_separation=1.*fwhm)
+    # Remove outliers
+    clean_sources = clean_morphology_params(clean_sources, sigma=3.0)
     # Sort by brightness and take the n_stars brightest
-    deblended_sources.sort('peak', reverse=True)
-    bright_sources = deblended_sources[:min(10, len(deblended_sources))]
-    return deblended_sources
+    clean_sources.sort('peak', reverse=True)
+    bright_sources = clean_sources[:min(20, len(clean_sources))]
+    return bright_sources
 
 
 def extract_star_psfs(image_data, sources, size=25):
@@ -310,7 +380,7 @@ def build_psf_model(stars, oversampling=1, maxiters=10):
     epsf, fitted_stars = epsf_builder(stars)
     return epsf
 
-def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10):
+def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10, edge_buffer=20):
     """
     Main function to calculate PSF from an astronomical image
 
@@ -335,7 +405,7 @@ def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10):
         Table of detected sources
     """
     # Find stars
-    sources = find_stars(image_data, threshold=threshold)
+    sources = find_stars(image_data, threshold=threshold, edge_buffer=edge_buffer)
 
     # Extract PSFs
     stars = extract_star_psfs(image_data, sources, size=psf_size)
@@ -393,7 +463,7 @@ def plot_psf(image_data, epsf, save_path=None):
         plt.savefig(save_path)
     plt.show()
 
-def create_epsf(image, save_path=None, maxiters=10):
+def create_epsf(image, save_path=None, maxiters=10, edge_buffer=20):
     """
     Create an effective PSF model from an astronomical image
     Args:
@@ -403,7 +473,7 @@ def create_epsf(image, save_path=None, maxiters=10):
     Returns:
 
     """
-    epsf, sources = calculate_psf(image, maxiters=maxiters)
+    epsf, sources = calculate_psf(image, maxiters=maxiters, edge_buffer=edge_buffer)
 
     # Plot the PSF model
     if save_path:
