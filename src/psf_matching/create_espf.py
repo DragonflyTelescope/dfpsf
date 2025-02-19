@@ -303,7 +303,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     clean_sources = clean_morphology_params(clean_sources, sigma=3.0)
     # Sort by brightness and take the n_stars brightest
     clean_sources.sort('peak', reverse=True)
-    bright_sources = clean_sources[:min(20, len(clean_sources))]
+    bright_sources = clean_sources[:min(10, len(clean_sources))]
     return bright_sources
 
 
