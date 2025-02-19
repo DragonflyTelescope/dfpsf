@@ -5,3 +5,6 @@ runs
 mothra
 demo/*fits
 tests/**/*.png
+
+.coverage
+htmlcov

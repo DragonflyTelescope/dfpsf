@@ -58,16 +58,10 @@ def convolve_fft(image, kernel):
     fft_2 = torch.fft.rfft2(padded_kernel)
     return torch.fft.irfft2(fft_1 * fft_2)
 
+
 def fit_gaussian_to_psf(psf, cen):
     """
-    Fit a 2D Gaussian to a PSF using moment analysis
-
-    Args:
-        psf: The PSF image (torch.tensor)
-        cen: Center value used in twodgauss
-
-    Returns:
-        dx, dy, sig, q, pa: Fitted parameters
+    Fit a 2D Gaussian to a PSF using moment analysis with revised moment calculations
     """
     # Normalize PSF
     psf_norm = psf / torch.sum(psf)
@@ -82,41 +76,52 @@ def fit_gaussian_to_psf(psf, cen):
     dx = x_mean - cen
     dy = y_mean - cen
 
-    # Central moments
-    mu_xx = torch.sum((x - x_mean) ** 2 * psf_norm)
-    mu_yy = torch.sum((y - y_mean) ** 2 * psf_norm)
-    mu_xy = torch.sum((x - x_mean) * (y - y_mean) * psf_norm)
 
-    # Calculate position angle
-    pa = torch.atan2(2 * mu_xy, mu_xx - mu_yy)
+    # Normalize coordinates to centroid
+    x_c = x - x_mean
+    y_c = y - y_mean
+
+    # Calculate weighted second moments with normalized coordinates
+    mu_xx = torch.sum(x_c * x_c * psf_norm)
+    mu_yy = torch.sum(y_c * y_c * psf_norm)
+    mu_xy = torch.sum(x_c * y_c * psf_norm)
+
+
+    # Calculate position angle (reversed sign of mu_xy to match input convention)
+    pa = torch.atan2(-2 * mu_xy, mu_xx - mu_yy)  # Note the negative sign
     pa = pa * 180 / torch.pi
     if pa < 0:
         pa += 360
+
 
     # Calculate semi-major and semi-minor axes
     tmp = torch.sqrt(4 * mu_xy ** 2 + (mu_xx - mu_yy) ** 2)
     sig_maj = torch.sqrt(0.5 * (mu_xx + mu_yy + tmp))
     sig_min = torch.sqrt(0.5 * (mu_xx + mu_yy - tmp))
 
+
     # Convert to sig and q parameters
     sig = torch.sqrt(sig_maj * sig_min)
     q = (sig_min / sig_maj) ** 2
+
     if torch.isnan(q):
         q = 1
     if torch.isnan(sig):
         sig = 1
+
     # Ensure parameters are within bounds
     sig = torch.clamp(sig, 0.01, 1.0)
     q = torch.clamp(q, 0.01, 1.0)
 
+
     return dx, dy, sig, q, pa
 
-def twodgauss_grid(cen=7):
+def twodgauss_grid(cen):
     x = torch.arange(0, cen * 2 + 1, dtype=torch.float32)
     y = x.unsqueeze(1)
     return x, y
 
-X, Y = twodgauss_grid()
+
 
 def twodgauss(dx, dy, sig, q, pa, cen):
     """
@@ -133,7 +138,7 @@ def twodgauss(dx, dy, sig, q, pa, cen):
     Returns:
         kernel: 2D Gaussian kernel (torch.tensor)
     """
-
+    X, Y = twodgauss_grid(cen=cen)
     # Define positions
     x0 = cen + dx
     y0 = cen + dy
@@ -141,7 +146,7 @@ def twodgauss(dx, dy, sig, q, pa, cen):
     sigx = sig / torch.sqrt(q)
     sigy = sig * torch.sqrt(q)
     # Update position angle
-    pa_rad = pa / 360.0 * torch.pi
+    pa_rad = pa / 180.0 * torch.pi
     # Calculate coefficients
     a = torch.cos(pa_rad) ** 2 / sigx ** 2 + torch.sin(pa_rad) ** 2 / sigy ** 2
     b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * torch.sin(pa_rad) * torch.cos(pa_rad)
@@ -159,7 +164,7 @@ def twodgauss_np(dx, dy, sig, q, pa, cen):
     Creates a 2D elliptical Gaussian kernel. This is identical to the torch implementation but with numpy for plotting purposes.
     """
     # Create coordinate grid centered on the Gaussian
-    x = np.arange(0, cen * 2, dtype=np.float32)
+    x = np.arange(0, cen * 2 + 1, dtype=np.float32)
     y = x[:,np.newaxis]
 
     x0 = cen + dx
