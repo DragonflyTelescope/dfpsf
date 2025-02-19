@@ -1,0 +1,186 @@
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+
+__all__ = ["convolve",
+           "convolve_fft",
+           "fit_gaussian_to_psf",
+           "twodgauss_grid",
+           "twodgauss",
+           "twodgauss_np"]
+
+
+def convolve(image, kernel):
+    """
+    Applies 2D convolution while conserving the flux with diagnostics
+    """
+    # print(
+    #     f"Before kernel normalization - min: {kernel.min():.3f}, max: {kernel.max():.3f}, sum: {torch.sum(kernel):.3f}")
+    # subtract background first -- I've found this to be extremely important in noisy images
+    background = torch.min(image)
+    image = image - background
+    # Normalize kernel
+    kernel = kernel / torch.sum(kernel)
+    # # Add channel dimensions
+    kernel = kernel.unsqueeze(0).unsqueeze(0)
+    image = image.unsqueeze(0).unsqueeze(0)
+    # Ensure both are float32
+    kernel = kernel.to(torch.float32)
+    image = image.to(torch.float32)
+    # Perform convolution
+    conv = F.conv2d(image, kernel, padding='same').squeeze()
+    # Calculate and apply flux correction
+    flux_ratio = torch.sum(image) / torch.sum(conv)
+    conv = conv * flux_ratio
+
+    # Add back background
+    return conv + background
+
+def convolve_fft(image, kernel):
+    """
+    Simple FFT convolution with basic padding
+    """
+    # Normalize kernel
+    kernel = kernel / torch.sum(kernel)
+
+    # Simple padding of kernel to match image size
+    padded_kernel = F.pad(kernel, (0, image.shape[1] - kernel.shape[1],
+                                   0, image.shape[0] - kernel.shape[0]))
+
+    # Center the kernel in the padded array
+    roll_h = (image.shape[0] - kernel.shape[0]) // 2
+    roll_w = (image.shape[1] - kernel.shape[1]) // 2
+    padded_kernel = torch.roll(padded_kernel, shifts=(roll_h, roll_w), dims=(0, 1))
+
+    # FFT convolution
+    fft_1 = torch.fft.rfft2(image)
+    fft_2 = torch.fft.rfft2(padded_kernel)
+    return torch.fft.irfft2(fft_1 * fft_2)
+
+def fit_gaussian_to_psf(psf, cen):
+    """
+    Fit a 2D Gaussian to a PSF using moment analysis
+
+    Args:
+        psf: The PSF image (torch.tensor)
+        cen: Center value used in twodgauss
+
+    Returns:
+        dx, dy, sig, q, pa: Fitted parameters
+    """
+    # Normalize PSF
+    psf_norm = psf / torch.sum(psf)
+
+    # Create coordinate grids
+    y, x = torch.meshgrid(torch.arange(psf.shape[0], dtype=torch.float32),
+                          torch.arange(psf.shape[1], dtype=torch.float32))
+
+    # Find centroid (dx, dy)
+    x_mean = torch.sum(x * psf_norm)
+    y_mean = torch.sum(y * psf_norm)
+    dx = x_mean - cen
+    dy = y_mean - cen
+
+    # Central moments
+    mu_xx = torch.sum((x - x_mean) ** 2 * psf_norm)
+    mu_yy = torch.sum((y - y_mean) ** 2 * psf_norm)
+    mu_xy = torch.sum((x - x_mean) * (y - y_mean) * psf_norm)
+
+    # Calculate position angle
+    pa = torch.atan2(2 * mu_xy, mu_xx - mu_yy)
+    pa = pa * 180 / torch.pi
+    if pa < 0:
+        pa += 360
+
+    # Calculate semi-major and semi-minor axes
+    tmp = torch.sqrt(4 * mu_xy ** 2 + (mu_xx - mu_yy) ** 2)
+    sig_maj = torch.sqrt(0.5 * (mu_xx + mu_yy + tmp))
+    sig_min = torch.sqrt(0.5 * (mu_xx + mu_yy - tmp))
+
+    # Convert to sig and q parameters
+    sig = torch.sqrt(sig_maj * sig_min)
+    q = (sig_min / sig_maj) ** 2
+    if torch.isnan(q):
+        q = 1
+    if torch.isnan(sig):
+        sig = 1
+    # Ensure parameters are within bounds
+    sig = torch.clamp(sig, 0.01, 1.0)
+    q = torch.clamp(q, 0.01, 1.0)
+
+    return dx, dy, sig, q, pa
+
+def twodgauss_grid(cen=7):
+    x = torch.arange(0, cen * 2 + 1, dtype=torch.float32)
+    y = x.unsqueeze(1)
+    return x, y
+
+X, Y = twodgauss_grid()
+
+def twodgauss(dx, dy, sig, q, pa, cen):
+    """
+    Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
+
+    Args:
+        dx: shift in x direction
+        dy: shift in y direction
+        sig: sigma of Gaussian distribution
+        q: ellipticity of Gaussian distribution
+        pa: position angle of Gaussian distribution
+        cen: center of Gaussian distribution
+
+    Returns:
+        kernel: 2D Gaussian kernel (torch.tensor)
+    """
+
+    # Define positions
+    x0 = cen + dx
+    y0 = cen + dy
+    # Calculate sigma x and y
+    sigx = sig / torch.sqrt(q)
+    sigy = sig * torch.sqrt(q)
+    # Update position angle
+    pa_rad = pa / 360.0 * torch.pi
+    # Calculate coefficients
+    a = torch.cos(pa_rad) ** 2 / sigx ** 2 + torch.sin(pa_rad) ** 2 / sigy ** 2
+    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * torch.sin(pa_rad) * torch.cos(pa_rad)
+    c = torch.sin(pa_rad) ** 2 / sigx ** 2 + torch.cos(pa_rad) ** 2 / sigy ** 2
+    # Apply main residual
+    z = a * (X - x0) ** 2 + b * (X - x0) * (Y - y0) + c * (Y - y0) ** 2
+    g = torch.exp(-0.5 * z)
+    # Normalize the Gaussian
+    g = g / torch.sum(g)
+    return g
+
+
+def twodgauss_np(dx, dy, sig, q, pa, cen):
+    """
+    Creates a 2D elliptical Gaussian kernel. This is identical to the torch implementation but with numpy for plotting purposes.
+    """
+    # Create coordinate grid centered on the Gaussian
+    x = np.arange(0, cen * 2, dtype=np.float32)
+    y = x[:,np.newaxis]
+
+    x0 = cen + dx
+    y0 = cen + dy
+
+    # Calculate sigma components
+    sigx = sig / np.sqrt(q)
+    sigy = sig * np.sqrt(q)
+
+    pa_rad = pa / 180.0 * np.pi  # Convert position angle to radians
+
+    # Compute Gaussian parameters
+    a = np.cos(pa_rad) ** 2 / sigx ** 2 + np.sin(pa_rad) ** 2 / sigy ** 2
+    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * np.sin(pa_rad) * np.cos(pa_rad)
+    c = np.sin(pa_rad) ** 2 / sigx ** 2 + np.cos(pa_rad) ** 2 / sigy ** 2
+
+    # Calculate the 2D Gaussian
+    z = a * (x - x0) ** 2 + b * (x - x0) * (y - y0) + c * (y - y0) ** 2
+    g = np.exp(-0.5 * z)
+
+    # Normalize the Gaussian
+    g = g / np.sum(g)
+
+    return g
