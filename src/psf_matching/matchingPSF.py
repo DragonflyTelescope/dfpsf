@@ -3,9 +3,9 @@ import torch
 import numpy as np
 
 from psf_matching.lossTracker import LossTracker
-from psf_matching.utils import *
+from psf_matching.utils import get_device, twodgauss, twodgauss_np, convolve, fit_gaussian_to_psf
 
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+device = get_device()
 
 
 def size_penalty(sig_k1, sig_k2, threshold=1.0, alpha=2.0):
@@ -29,7 +29,7 @@ def size_penalty(sig_k1, sig_k2, threshold=1.0, alpha=2.0):
     # Above threshold: add exponential penalty for excess
     return sigma_size + torch.exp(alpha * excess) - 1
 
-def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch.tensor(1e-3), noise_level2=torch.tensor(1e-3)):
+def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch.tensor(1e-3), noise_level2=torch.tensor(1e-3), device='cpu'):
     """
     Calculate the loss function with the appropriate penalities
 
@@ -47,8 +47,8 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
     # Unpack parameters
     s1, o1, dx1, dy1, sig_k1, q1, pa_k1, sig_k2, q2, pa_k2 = params
     # Image matching term with scale and offset
-    kernel1 = twodgauss(dx1, dy1, sig_k1, q1, pa_k1, cen)
-    kernel2 = twodgauss(0, 0, sig_k2, q2, pa_k2, cen)
+    kernel1 = twodgauss(dx1, dy1, sig_k1, q1, pa_k1, cen, device=device)
+    kernel2 = twodgauss(0, 0, sig_k2, q2, pa_k2, cen, device=device)
     # Add image matching term but with small weight
     conv1 = s1*convolve(psf1, kernel1)+o1
     conv2 = convolve(psf2, kernel2)
@@ -112,6 +112,7 @@ class LangevinOptimizer:
         if not os.path.isdir("runs"):
             os.mkdir("runs")
 
+
         # Parameter bounds
         self.bounds = {
             's1': (0.01, 10),
@@ -137,10 +138,10 @@ class LangevinOptimizer:
             parameters (torch.tensor)
         """
         # Fit Gaussian to PSF2 for kernel1
-        dx1, dy1, sig1, q1, pa1 = fit_gaussian_to_psf(self.img2, self.cen)
+        dx1, dy1, sig1, q1, pa1 = fit_gaussian_to_psf(self.img2, self.cen, device)
 
         # Fit Gaussian to PSF1 for kernel2
-        _, _, sig2, q2, pa2 = fit_gaussian_to_psf(self.img1, self.cen)
+        _, _, sig2, q2, pa2 = fit_gaussian_to_psf(self.img1, self.cen, device)
 
 
         params = torch.tensor([
@@ -148,7 +149,7 @@ class LangevinOptimizer:
             dx1, dy1,
             sig1, q1, pa1,
             sig2, q2, pa2
-        ], dtype=torch.float32, requires_grad=True).to(device)
+        ], dtype=torch.float32, requires_grad=True, device=device)
 
         # update bounds based off sigma values
         self.bounds['sig_k1'] = (self.bounds['sig_k1'][0], sig1)
@@ -207,7 +208,7 @@ class LangevinOptimizer:
             best_loss (float)
         """
         params = self.initialize_parameters()
-        optimizer = torch.optim.Adam([params],
+        optimizer = torch.optim.Adamax([params],
                                      lr=self.step_size,  # keep your current step size initially
                                      betas=(0.9, 0.999),  # default momentum parameters
                                      eps=1e-8)  # slightly larger eps for stability
@@ -231,7 +232,8 @@ class LangevinOptimizer:
                 psf1=self.img1, psf2=self.img2, cen=self.cen,
                 params=constrained_params,
                 loss_tracker=self.tracker,
-                noise_level1=self.img1_noise, noise_level2=self.img2_noise
+                noise_level1=self.img1_noise, noise_level2=self.img2_noise,
+                device=device
             )
             if torch.isnan(loss):  # Check for NaN
                 print(f"NaN loss at step {step}")

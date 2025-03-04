@@ -6,10 +6,22 @@ import torch.nn.functional as F
 __all__ = ["convolve",
            "convolve_fft",
            "fit_gaussian_to_psf",
+           "get_device",
            "twodgauss_grid",
            "twodgauss",
-           "twodgauss_np"]
+           "twodgauss_np",]
 
+def get_device():
+    try:
+        # Try to get CUDA device count to check if CUDA is properly initialized
+        if torch.cuda.is_available() and torch.cuda.device_count() > 0:
+            return torch.device("cuda:0")
+        else:
+            return torch.device("cpu")
+    except Exception as e:
+        print(f"CUDA error detected: {e}")
+        print("Falling back to CPU.")
+        return torch.device("cpu")
 
 def convolve(image, kernel):
     """
@@ -59,7 +71,7 @@ def convolve_fft(image, kernel):
     return torch.fft.irfft2(fft_1 * fft_2)
 
 
-def fit_gaussian_to_psf(psf, cen):
+def fit_gaussian_to_psf(psf, cen, device):
     """
     Fit a 2D Gaussian to a PSF using moment analysis with revised moment calculations
     """
@@ -67,9 +79,8 @@ def fit_gaussian_to_psf(psf, cen):
     psf_norm = psf / torch.sum(psf)
 
     # Create coordinate grids
-    y, x = torch.meshgrid(torch.arange(psf.shape[0], dtype=torch.float32),
-                          torch.arange(psf.shape[1], dtype=torch.float32))
-
+    y, x = torch.meshgrid(torch.arange(psf.shape[0], dtype=torch.float32, device=device),
+                          torch.arange(psf.shape[1], dtype=torch.float32, device=device))
     # Find centroid (dx, dy)
     x_mean = torch.sum(x * psf_norm)
     y_mean = torch.sum(y * psf_norm)
@@ -105,9 +116,9 @@ def fit_gaussian_to_psf(psf, cen):
     q = (sig_min / sig_maj) ** 2
 
     if torch.isnan(q):
-        q = 1
+        q = torch.tensor(1)
     if torch.isnan(sig):
-        sig = 1
+        sig = torch.tensor(1)
 
     # Ensure parameters are within bounds
     sig = torch.clamp(sig, 0.01, 1.0)
@@ -116,14 +127,14 @@ def fit_gaussian_to_psf(psf, cen):
 
     return dx, dy, sig, q, pa
 
-def twodgauss_grid(cen):
-    x = torch.arange(0, cen * 2 + 1, dtype=torch.float32)
+def twodgauss_grid(cen, device='cpu'):
+    x = torch.arange(0, cen * 2 + 1, dtype=torch.float32, device=device)
     y = x.unsqueeze(1)
     return x, y
 
 
 
-def twodgauss(dx, dy, sig, q, pa, cen):
+def twodgauss(dx, dy, sig, q, pa, cen, device):
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
 
@@ -138,7 +149,7 @@ def twodgauss(dx, dy, sig, q, pa, cen):
     Returns:
         kernel: 2D Gaussian kernel (torch.tensor)
     """
-    X, Y = twodgauss_grid(cen=cen)
+    X, Y = twodgauss_grid(cen=cen, device=device)
     # Define positions
     x0 = cen + dx
     y0 = cen + dy
