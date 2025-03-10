@@ -631,7 +631,6 @@ def main():
     # Use the efficient parallel optimizer
     best_params_parallel, best_losses_parallel = optimize_psf_langevin_batched(
         psf1_batch, psf2_batch,
-        img1_noise=noise_level, img2_noise=noise_level,
         cen=size, n_steps=50,  # Reduced steps for demo
         batch_size=4  # Process in batches of 8
     )

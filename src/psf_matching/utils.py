@@ -4,7 +4,6 @@ import torch.nn.functional as F
 
 
 __all__ = ["convolve",
-           "convolve_fft",
            "fit_gaussian_to_psf",
            "get_device",
            "twodgauss_grid",
@@ -23,53 +22,33 @@ def get_device():
         print("Falling back to CPU.")
         return torch.device("cpu")
 
+
 def convolve(image, kernel):
     """
-    Applies 2D convolution while conserving the flux with diagnostics
+    Optimized 2D convolution that preserves flux
     """
-    # print(
-    #     f"Before kernel normalization - min: {kernel.min():.3f}, max: {kernel.max():.3f}, sum: {torch.sum(kernel):.3f}")
-    # subtract background first -- I've found this to be extremely important in noisy images
+    # Get background value
     background = torch.min(image)
-    image = image - background
-    # Normalize kernel
-    kernel = kernel / torch.sum(kernel)
-    # # Add channel dimensions
-    kernel = kernel.unsqueeze(0).unsqueeze(0)
-    image = image.unsqueeze(0).unsqueeze(0)
-    # Ensure both are float32
-    kernel = kernel.to(torch.float32)
-    image = image.to(torch.float32)
+
+    # Subtract background
+    image_no_bg = image - background
+
+    # Normalize kernel once
+    kernel_normalized = kernel / torch.sum(kernel)
+
+    # Reshape for convolution
+    kernel_4d = kernel_normalized.unsqueeze(0).unsqueeze(0)
+    image_4d = image_no_bg.unsqueeze(0).unsqueeze(0)
+
     # Perform convolution
-    conv = F.conv2d(image, kernel, padding='same').squeeze()
-    # Calculate and apply flux correction
-    flux_ratio = torch.sum(image) / torch.sum(conv)
-    conv = conv * flux_ratio
+    conv = F.conv2d(image_4d, kernel_4d, padding='same')
 
-    # Add back background
-    return conv + background
+    # Apply flux correction
+    flux_ratio = torch.sum(image_no_bg) / torch.sum(conv)
+    result = conv.squeeze() * flux_ratio
 
-def convolve_fft(image, kernel):
-    """
-    Simple FFT convolution with basic padding
-    """
-    # Normalize kernel
-    kernel = kernel / torch.sum(kernel)
-
-    # Simple padding of kernel to match image size
-    padded_kernel = F.pad(kernel, (0, image.shape[1] - kernel.shape[1],
-                                   0, image.shape[0] - kernel.shape[0]))
-
-    # Center the kernel in the padded array
-    roll_h = (image.shape[0] - kernel.shape[0]) // 2
-    roll_w = (image.shape[1] - kernel.shape[1]) // 2
-    padded_kernel = torch.roll(padded_kernel, shifts=(roll_h, roll_w), dims=(0, 1))
-
-    # FFT convolution
-    fft_1 = torch.fft.rfft2(image)
-    fft_2 = torch.fft.rfft2(padded_kernel)
-    return torch.fft.irfft2(fft_1 * fft_2)
-
+    # Add background back
+    return result + background
 
 def fit_gaussian_to_psf(psf, cen, device):
     """
@@ -127,6 +106,7 @@ def fit_gaussian_to_psf(psf, cen, device):
 
     return dx, dy, sig, q, pa
 
+
 def twodgauss_grid(cen, device='cpu'):
     x = torch.arange(0, cen * 2 + 1, dtype=torch.float32, device=device)
     y = x.unsqueeze(1)
@@ -154,6 +134,9 @@ def twodgauss(dx, dy, sig, q, pa, cen, device):
     x0 = cen + dx
     y0 = cen + dy
     # Calculate sigma x and y
+    # Apply constraints before any calculations
+    sig = torch.clamp(sig, 1e-4, 2.0)  # Avoid division by zero
+    q = torch.clamp(q, 1e-4, 1.0)  # Avoid numerical issues
     sigx = sig / torch.sqrt(q)
     sigy = sig * torch.sqrt(q)
     # Update position angle
@@ -169,6 +152,51 @@ def twodgauss(dx, dy, sig, q, pa, cen, device):
     g = g / torch.sum(g)
     return g
 
+
+def twodmoffat(dx, dy, alpha, beta, q, pa, cen, device):
+    """
+    Creates a 2D elliptical Moffat kernel.
+
+    Args:
+        dx: shift in x direction
+        dy: shift in y direction
+        alpha: width parameter (similar to sigma)
+        beta: power law index that controls wing behavior
+        q: ellipticity
+        pa: position angle in degrees
+        cen: center of distribution
+        device: torch device
+
+    Returns:
+        kernel: 2D Moffat kernel (torch.tensor)
+    """
+    X, Y = twodgauss_grid(cen=cen, device=device)
+
+    # Define positions
+    x0 = cen + dx
+    y0 = cen + dy
+
+    # Apply constraints
+    alpha = torch.clamp(alpha, 1e-4, 5.0)
+    beta = torch.clamp(beta, 1.0, 10.0)  # Beta > 0 required for normalization
+    q = torch.clamp(q, 1e-4, 1.0)
+
+    # Calculate coefficients similar to Gaussian case
+    pa_rad = pa / 180.0 * torch.pi
+
+    # Transform coordinates to the ellipse coordinate system
+    x_term = torch.cos(pa_rad) * (X - x0) + torch.sin(pa_rad) * (Y - y0)
+    y_term = -torch.sin(pa_rad) * (X - x0) + torch.cos(pa_rad) * (Y - y0)
+
+    # Apply ellipticity
+    r_squared = (x_term / q) ** 2 + (y_term * q) ** 2
+
+    # Moffat function
+    m = (1 + r_squared / (alpha ** 2)) ** (-beta)
+
+    # Normalize
+    m = m / torch.sum(m)
+    return m
 
 def twodgauss_np(dx, dy, sig, q, pa, cen):
     """

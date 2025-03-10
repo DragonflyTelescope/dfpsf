@@ -1,5 +1,5 @@
 import numpy as np
-from astropy.stats import sigma_clipped_stats, sigma_clip
+from astropy.stats import sigma_clipped_stats
 from photutils.detection import DAOStarFinder
 from photutils.psf import extract_stars
 from photutils.psf import EPSFBuilder
@@ -25,17 +25,11 @@ def clean_morphology_params(table, sigma=2.0):
     cleaned_table : astropy.table.Table
         New table with outliers removed
     """
-    # Make a copy of the table
-    cleaned_table = table.copy()
-
     # Parameters to clean
     params = ['roundness1', 'roundness2', 'sharpness']
 
     # Create a mask that starts as all True
     total_mask = np.ones(len(table), dtype=bool)
-
-    # Print initial stats
-    print(f"Starting with {len(table)} sources")
 
     for param in params:
         # Get robust statistics of the parameter distribution
@@ -46,7 +40,6 @@ def clean_morphology_params(table, sigma=2.0):
 
         # Print stats for this parameter
         n_removed_param = np.sum(~mask)
-        print(f"{param}: median={median:.3f}, std={std:.3f}, removed {n_removed_param} sources")
 
         # Combine with existing mask
         total_mask &= mask
@@ -56,8 +49,6 @@ def clean_morphology_params(table, sigma=2.0):
 
     # Print final statistics
     n_removed = len(table) - len(cleaned_table)
-    print(f"\nTotal: removed {n_removed} sources ({n_removed / len(table) * 100:.1f}% of data)")
-    print(f"Kept {len(cleaned_table)} sources")
 
     return cleaned_table
 
@@ -212,12 +203,9 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
 
     try:
         bkg = Background2D(image_data, box_size, filter_size=3,
-                           sigma_clip=sigma_clip, bkg_estimator=bkg_estimator,
-                           edge_method='pad')
+                           sigma_clip=sigma_clip, bkg_estimator=bkg_estimator)
         image_subtract = image_data - bkg.background
     except Exception as e:
-        print(f"Warning: Background estimation failed: {e}")
-        print("Falling back to global background subtraction")
         mean, median, std = sigma_clipped_stats(image_data, sigma=3.0)
         image_subtract = image_data - median
 
@@ -292,8 +280,6 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
         # Keep only sources that aren't too close
         clean_sources = sources[~too_close]
 
-        print(f"Removed {np.sum(too_close)} sources that were too close to others")
-        print(f"Kept {len(clean_sources)} sources")
 
         return clean_sources
 
@@ -330,8 +316,14 @@ def extract_star_psfs(image_data, sources, size=25):
     edge_margin = size // 2 + 5
 
     # DAOStarFinder returns 'xcentroid' and 'ycentroid', but extract_stars needs 'x' and 'y'
-    sources.rename_column('xcentroid', 'x')
-    sources.rename_column('ycentroid', 'y')
+    try:
+        sources.rename_column('xcentroid', 'x')
+        sources.rename_column('ycentroid', 'y')
+    except KeyError as e:
+        if "Column xcentroid does not exist" in str(e):
+            pass
+        else:
+            raise
     # Filter sources
     good_sources = sources[
         (sources['x'] > edge_margin) &
@@ -351,7 +343,13 @@ def extract_star_psfs(image_data, sources, size=25):
         return stars
     except Exception as e:
         raise Exception(f"Error extracting stars: {str(e)}")
-
+class NonCenteringEPSFBuilder(EPSFBuilder):
+    def _recenter_stars(self, stars):
+        """
+        Override the recentering method to skip centering.
+        Just return the stars as they are.
+        """
+        return stars
 def build_psf_model(stars, oversampling=1, maxiters=10):
     """
     Build an effective PSF (ePSF) model from extracted stars
@@ -375,12 +373,13 @@ def build_psf_model(stars, oversampling=1, maxiters=10):
         maxiters=maxiters,  # Increase iterations for better convergence
         smoothing_kernel=None,  # gives best results
         center_accuracy=1e-6,  # Tighter centering
-        recentering_maxiters=20,  # More iterations for centering\
+        recentering_maxiters=20,  # More iterations for centering
+        progress_bar=False
     )
     epsf, fitted_stars = epsf_builder(stars)
     return epsf
 
-def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10, edge_buffer=20):
+def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=15, maxiters=10, edge_buffer=20):
     """
     Main function to calculate PSF from an astronomical image
 
@@ -388,6 +387,8 @@ def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10, edge_buff
     -----------
     image_data : np.ndarray
         Image data as a numpy array
+    sources: pd.DataFrame
+        Table of detected sources (result of find_stars)
     fwhm : float
         Expected FWHM of the stars
     threshold : float
@@ -404,8 +405,9 @@ def calculate_psf(image_data, threshold=5.0, psf_size=15, maxiters=10, edge_buff
     sources : Table
         Table of detected sources
     """
-    # Find stars
-    sources = find_stars(image_data, threshold=threshold, edge_buffer=edge_buffer)
+    if sources is None:
+        # Find stars
+        sources = find_stars(image_data, threshold=threshold, edge_buffer=edge_buffer)
 
     # Extract PSFs
     stars = extract_star_psfs(image_data, sources, size=psf_size)
@@ -463,7 +465,7 @@ def plot_psf(image_data, epsf, save_path=None):
         plt.savefig(save_path)
     plt.show()
 
-def create_epsf(image, save_path=None, maxiters=10, edge_buffer=20):
+def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20):
     """
     Create an effective PSF model from an astronomical image
     Args:
@@ -473,7 +475,7 @@ def create_epsf(image, save_path=None, maxiters=10, edge_buffer=20):
     Returns:
 
     """
-    epsf, sources = calculate_psf(image, maxiters=maxiters, edge_buffer=edge_buffer)
+    epsf, sources = calculate_psf(image, sources=sources, maxiters=maxiters, edge_buffer=edge_buffer)
 
     # Plot the PSF model
     if save_path:
