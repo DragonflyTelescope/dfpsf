@@ -174,9 +174,9 @@ class PSFOptimizer:
         # Create a tracker for logging
         self.tracker = None
         if verbose:
-            self.tracker = LossTracker(loss_path="runs")
-            if not os.path.isdir("runs"):
-                os.mkdir("runs")
+            self.tracker = LossTracker(loss_path="../runs")
+            if not os.path.isdir("../runs"):
+                os.mkdir("../runs")
 
         # Parameter bounds - same for all PSFs in the batch
         self.bounds = {
