@@ -9,6 +9,9 @@ from psf_matching.utils import get_device, twodgauss, twodgauss_np, convolve, fi
 # device = get_device()
 EPSILON = 1e-8
 
+def total_variation(kernel):
+    return torch.sum(torch.abs(kernel[:, :-1] - kernel[:, 1:])) + \
+           torch.sum(torch.abs(kernel[:-1, :] - kernel[1:, :]))
 
 def size_penalty(sig_k1, sig_k2, threshold=None, alpha=1.0):
     """
@@ -154,11 +157,16 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
 
     total_loss = image_match_loss + size_scale * size_penalty_loss
 
+    smoothness_penalty = total_variation(kernel1) + total_variation(kernel2)
+    tv_weight = 1e-3  # tune this
+    total_loss += tv_weight * smoothness_penalty
+
     # Track losses if tracker is provided
     if loss_tracker is not None:
         loss_tracker.update(
             image_match_loss=image_match_loss,
             size_penalty_loss=size_scale * size_penalty_loss,
+            smoothness_penalty_loss = tv_weight * smoothness_penalty,
             total_loss=total_loss,
             regularization=torch.tensor(0.0, device=device),
         )
@@ -205,9 +213,9 @@ class LangevinOptimizer:
         self.smoothing_factor = 0.9
         self.G_alpha = 0.9
         self.verbose = verbose
-        self.tracker = LossTracker(loss_path="../runs")
-        if not os.path.isdir("../runs"):
-            os.mkdir("../runs")
+        self.tracker = LossTracker(loss_path="./runs")
+        if not os.path.isdir("./runs"):
+            os.mkdir("./runs")
 
         self.use_moffat = use_moffat
         self.use_multimodal = use_multimodal
@@ -474,7 +482,7 @@ class LangevinOptimizer:
         max_steps_recovery = 100  # wait this many steps before trying recovery
 
         # **Early stopping parameters**
-        patience = 2000  # Stop if no improvement in 500 steps
+        patience = 2000  # Stop if no improvement
         min_delta = 1e-8  # Minimum required improvement in loss
         steps_since_improvement = 0  # Counter for early stopping
         G = torch.zeros_like(params)  # Accumulated squared gradients

@@ -245,9 +245,7 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
         multimodal_gaussian: 2D multimodal Gaussian distribution
     """
     # Handle single component case
-    if not isinstance(dx_list, (list, tuple)):
-        return twodgauss_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, cen, device)
-
+    print(dx_list)
     # Ensure all lists have the same length
     n_components = len(dx_list)
     assert all(len(lst) == n_components for lst in [dy_list, sig_list, q_list, pa_list, weight_list]), \
@@ -256,7 +254,6 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
     # Normalize weights to sum to 1
     weight_tensor = torch.tensor(weight_list, device=device)
     normalized_weights = weight_tensor / torch.sum(weight_tensor)
-
     # Initialize the multimodal Gaussian as zeros
     # We'll get the shape from the first component
     first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device)
@@ -377,8 +374,7 @@ def twodgauss_multimodal(dx_list, dy_list, sig_list, q_list, pa_list, weight_lis
         "All parameter lists must have the same length"
 
     # Normalize weights to sum to 1
-    weight_tensor = torch.tensor(weight_list, device=device)
-    normalized_weights = weight_tensor / torch.sum(weight_tensor)
+    normalized_weights = weight_list / torch.sum(weight_list)
 
     # Initialize the multimodal Gaussian as zeros
     # We'll get the shape from the first component

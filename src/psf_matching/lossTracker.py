@@ -7,19 +7,21 @@ class LossTracker:
             'image_match_loss': [],
             'size_penalty_loss': [],
             'regularization_loss': [],
+            'smoothness_penalty_loss': [],
             'iteration': []
         }
         self.current_iter = 0
         self.loss_path = loss_path
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    def update(self, image_match_loss, size_penalty_loss, regularization, total_loss):
+    def update(self, image_match_loss, size_penalty_loss, regularization, smoothness_penalty_loss, total_loss):
         """Update loss history with current values"""
         self.history['iteration'].append(self.current_iter)
         self.history['total_loss'].append(total_loss.item())
         self.history['image_match_loss'].append(image_match_loss.item())
         self.history['size_penalty_loss'].append(size_penalty_loss.item())
         self.history['regularization_loss'].append(regularization.item())
+        self.history['smoothness_penalty_loss'].append(smoothness_penalty_loss.item())
         self.current_iter += 1
 
     def save_to_csv(self, filename='loss_history.csv'):
@@ -49,8 +51,8 @@ class LossTracker:
                  label='Image Match Loss', color='blue')
         ax2.plot(self.history['iteration'], self.history['size_penalty_loss'],
                  label='Size Penalty Loss', color='red')
-        ax2.plot(self.history['iteration'], self.history['regularization_loss'],
-                 label='Regularization Loss', color='green')
+        ax2.plot(self.history['iteration'], self.history['smoothness_penalty_loss'],
+                 label='Smoothness Penalty Loss', color='green')
         ax2.set_xlabel('Iteration')
         ax2.set_ylabel('Component Losses')
         ax2.legend()

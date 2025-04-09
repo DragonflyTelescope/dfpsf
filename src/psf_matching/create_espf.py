@@ -181,7 +181,10 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     """
     # Get image dimensions
     ny, nx = image_data.shape
-    fwhm, stats = estimate_fwhm(image_data)
+    try:
+        fwhm, stats = estimate_fwhm(image_data)
+    except ValueError:
+        fwhm = 3.0
     # Create a mask for the edge regions
     edge_mask = np.ones_like(image_data, dtype=bool)
     edge_mask[edge_buffer:-edge_buffer, edge_buffer:-edge_buffer] = False
@@ -231,8 +234,22 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
 
     sources = daofind(image_subtract)
 
+
+
+
     if sources is None:
-        return None
+        # Reduce threshold
+        # Find sources with more sensitive parameters
+        daofind = DAOStarFinder(fwhm=fwhm,
+                                threshold=threshold/2 * std,
+                                sharplo=0.1, sharphi=2.0,
+                                roundlo=-1.0, roundhi=1.0,
+                                peakmax=None)
+
+        sources = daofind(image_subtract)
+        if sources is None:
+            raise ValueError("No stars detected!")
+
     # Add an SNR filter threshold (you can adjust this value based on your needs)
     min_snr = 5.0  # Example threshold for minimum SNR
     # Filter out edge sources and apply other criteria
