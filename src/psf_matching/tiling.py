@@ -1,3 +1,5 @@
+import os.path
+
 import torch
 from astropy.io import fits
 from astropy.wcs import WCS
@@ -15,8 +17,9 @@ import cmcrameri.cm as cmc
 from psf_matching.utils import twodgauss_multimodal
 from astropy.utils.exceptions import AstropyDeprecationWarning
 import warnings
-warnings.filterwarnings('ignore', category=AstropyDeprecationWarning)
-
+import random
+warnings.filterwarnings('ignore', module='astropy')
+warnings.filterwarnings('ignore', module='photutils')
 
 def resize_image_array(img_array, width, height):
     img = Image.fromarray((img_array * 255).astype(np.uint8) if img_array.max() <= 1 else img_array.astype(np.uint8))  # Convert to PIL Image
@@ -105,12 +108,12 @@ def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), posi
 
         # Save the cutout
         new_hdul = fits.HDUList([new_hdu])
-        output_file = f"data/{output_prefix}_tile_{idx}.fits"
+        output_file = f"tiles/{output_prefix}_tile_{idx}.fits"
         new_hdul.writeto(output_file, overwrite=True)
 
     return cutouts, positions
 
-def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size=(3, 3)):
+def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), output_folder=None):
     """
     Visualize the tiling of a FITS image.
 
@@ -199,7 +202,12 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
     plt.title(f"FITS Image Tiling - {grid_size[0]}x{grid_size[1]} Grid")
     plt.colorbar(label='Flux', shrink=0.54)
     plt.tight_layout()
-    plt.show()
+    if output_folder:
+        if not os.path.exists(output_folder):
+            os.makedirs(output_folder)
+        plt.savefig(f'{output_folder}/tile_visualization.png')
+    else:
+        plt.show()
 
     hdul.close()
 
@@ -211,8 +219,8 @@ def create_epsf_tile(tile_ct):
     Before running create_epsf we remove any hotpixels
 
     """
-    image1_path = f'./data/image1_tile_{tile_ct}.fits'
-    image2_path = f'./data/image2_tile_{tile_ct}.fits'
+    image1_path = f'./tiles/image1_tile_{tile_ct}.fits'
+    image2_path = f'./tiles/image2_tile_{tile_ct}.fits'
     image1 = fits.open(image1_path)[0]
     image2 = fits.open(image2_path)[0]
 
@@ -223,8 +231,8 @@ def create_epsf_tile(tile_ct):
         psf2, _ = create_epsf(image2_clean, maxiters=20)
         psf1 = psf1[1:-1, 1:-1]
         psf2 = psf2[1:-1, 1:-1]
-        fits.writeto(f'./data/epsf_tile_{tile_ct}_narrow.fits', psf1, overwrite=True)
-        fits.writeto(f'./data/epsf_tile_{tile_ct}_continuum.fits', psf2, overwrite=True)
+        fits.writeto(f'./tiles/epsf_tile_{tile_ct}_narrow.fits', psf1, overwrite=True)
+        fits.writeto(f'./tiles/epsf_tile_{tile_ct}_continuum.fits', psf2, overwrite=True)
     except ValueError:  # No stars found
         psf1, psf2 = None, None
     return tile_ct, psf1, psf2
@@ -249,7 +257,7 @@ def process_all_tiles(num_tiles, n_jobs=-1):
     return psf1_list, psf2_list
 
 
-def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device):
+def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device, seed=None):
     """
     Calculate convolutional kernels for a PSF pair
 
@@ -265,26 +273,46 @@ def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device):
         Center of the kernel
     n_components: int
         Number of Gaussian components
+    device: str
+        Device to use for processing ('cpu' or 'cuda')
+    seed: int, optional
+        Random seed for reproducibility
     """
+    # Set seed for reproducibility if provided
+    if seed is not None:
+        import torch
+        import numpy as np
+        import random
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)  # Also set CUDA seeds if available
+        np.random.seed(seed)
+        random.seed(seed)
+        # Set deterministic behavior for PyTorch
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+
     # Use CPU for processing
     if psf1 is not None and psf2 is not None:
-        psf1_tensor = torch.tensor(psf1, dtype=torch.float32, device=device)
-        psf2_tensor = torch.tensor(psf2, dtype=torch.float32, device=device)
+        psf1_corr = psf1 - np.min(psf1)
+        psf2_corr = psf2 - np.min(psf2)
+        psf1_tensor = torch.tensor(psf1_corr, dtype=torch.float32, device=device)
+        psf2_tensor = torch.tensor(psf2_corr, dtype=torch.float32, device=device)
 
         best_params, _ = optimize_psf_langevin(
             psf1_tensor,
             psf2_tensor,
             cen=cen,
-            n_steps=4000,
+            n_steps=10000,
             use_multimodal=True,
             n_components=n_components,
-            device=device
+            device=device,
+            verbose=False,
+            seed=seed  # Pass the seed to optimize_psf_langevin if it supports it
         )
 
         return tile_ct, best_params
     else:
         return None
-
 
 
 def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
@@ -333,7 +361,8 @@ def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
         fig.colorbar(im1, ax=axs[i//2, 0], fraction=0.046, pad=0.04)
         fig.colorbar(im2, ax=axs[i//2, 1], fraction=0.046, pad=0.04)
     plt.tight_layout()
-    plt.show()
+    #plt.show()
+    return None
 
 
 def reconstruct_from_tile_values(vals_tiles, original_shape, positions, tile_size):

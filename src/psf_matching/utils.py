@@ -2,6 +2,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch.fft import fft2, ifft2, fftshift, ifftshift
+from scipy.optimize import differential_evolution
 
 
 __all__ = ["convolve",
@@ -175,12 +176,12 @@ def twodgauss_grid_vectorized(cen, shape, device='cpu'):
 
     return x, y
 
-def twodgauss_vectorized(dx, dy, sig, q, pa, cen, device):
+def twodgauss_vectorized(dx, dy, sig, q, pa, cen, batch_size, device):
     """
     Vectorized 2D elliptical Gaussian kernel computation.
     Supports batch processing for an entire image at once.
     """
-    H, W = dx.shape  # Get image dimensions
+    H, W = (dx.shape[0], dx.shape[0])  # Get image dimensions
     X, Y = twodgauss_grid_vectorized(cen=cen, shape=(H, W), device=device)  # Create grid
 
     # Move all input tensors to the correct device
@@ -224,10 +225,7 @@ def twodgauss_vectorized(dx, dy, sig, q, pa, cen, device):
     g = g / g.sum(dim=(-2, -1), keepdim=True)  # Normalize over the kernel dimensions
 
     return g  # Shape: (H, W, K, K)
-
-
-
-def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, device='cpu'):
+def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, batch_size, device='cpu'):
     """
     Create a multimodal Gaussian PSF with multiple components
 
@@ -244,26 +242,16 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
     Returns:
         multimodal_gaussian: 2D multimodal Gaussian distribution
     """
-    # Handle single component case
-    print(dx_list)
     # Ensure all lists have the same length
     n_components = len(dx_list)
-    assert all(len(lst) == n_components for lst in [dy_list, sig_list, q_list, pa_list, weight_list]), \
-        "All parameter lists must have the same length"
-
-    # Normalize weights to sum to 1
-    weight_tensor = torch.tensor(weight_list, device=device)
-    normalized_weights = weight_tensor / torch.sum(weight_tensor)
-    # Initialize the multimodal Gaussian as zeros
+    normalized_weights = torch.cat(weight_list) / torch.sum(torch.cat(weight_list))
     # We'll get the shape from the first component
-    first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device)
+    first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, batch_size, device)
     multimodal_gaussian = torch.zeros_like(first_component)
-
     # Add each component weighted by its normalized weight
     for i in range(n_components):
-        component = twodgauss_vectorized(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device)
+        component = twodgauss_vectorized(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, batch_size, device)
         multimodal_gaussian += normalized_weights[i] * component
-
     return multimodal_gaussian
 
 def twodmoffat(dx, dy, alpha, beta, q, pa, cen, device):
@@ -364,9 +352,9 @@ def twodgauss_multimodal(dx_list, dy_list, sig_list, q_list, pa_list, weight_lis
     from psf_matching.utils import twodgauss
     import torch
 
-    # Handle single component case
-    if not isinstance(dx_list, (list, tuple)):
-        return twodgauss(dx_list, dy_list, sig_list, q_list, pa_list, cen, device)
+    # # Handle single component case
+    # if not isinstance(dx_list, (list, tuple)):
+    #     return twodgauss(dx_list, dy_list, sig_list, q_list, pa_list, cen, device)
 
     # Ensure all lists have the same length
     n_components = len(dx_list)
@@ -388,52 +376,126 @@ def twodgauss_multimodal(dx_list, dy_list, sig_list, q_list, pa_list, weight_lis
 
     return multimodal_gaussian
 
+#
+# def fit_multimodal_gaussian_to_psf(psf, cen, n_components=2, device='cpu'):
+#     """
+#     Fit a multimodal Gaussian to a PSF
+#
+#     Args:
+#         psf: Point Spread Function (torch.tensor)
+#         cen: center of grid
+#         n_components: number of Gaussian components to fit
+#         device: device to use
+#
+#     Returns:
+#         dx_list: list of x offsets
+#         dy_list: list of y offsets
+#         sig_list: list of sigma values
+#         q_list: list of axis ratios
+#         pa_list: list of position angles
+#         weight_list: list of component weights
+#     """
+#     import torch
+#     from psf_matching.utils import fit_gaussian_to_psf
+#
+#     # First, fit a single Gaussian to get initial estimates
+#     dx0, dy0, sig0, q0, pa0 = fit_gaussian_to_psf(psf, cen, device)
+#     dx0 = 0
+#     dy0 = 0
+#     # Initialize parameters for multiple components
+#     dx_list = [dx0]
+#     dy_list = [dy0]
+#     sig_list = [sig0]
+#     q_list = [q0]
+#     pa_list = [pa0]
+#     weight_list = [0.99]
+#
+#     # Create perturbed versions of the single Gaussian fit for initialization
+#     for i in range(n_components-1):
+#         # Add some random perturbation to differentiate components
+#         perturbation = 0.01 * (i + 1) / n_components
+#         #
+#         dx_list.append(dx0)
+#         dy_list.append(dy0 )
+#         # sig_list.append(sig0 * (1 + perturbation * (torch.rand(1).item() - 0.5)))
+#         # q_list.append(torch.clamp(q0 * (1 + perturbation * (torch.rand(1).item() - 0.5)), 0.3, 1.0))
+#         # pa_list.append((pa0 + perturbation * 10 * (torch.rand(1).item() - 0.5)) % 360)
+#         # weight_list.append(1.0 / n_components)  # Equal weights initially
+#         # dx_list.append(0)
+#         # dy_list.append(0)
+#         sig_list.append(0.1)
+#         q_list.append(1)
+#         pa_list.append(10)
+#         weight_list.append(0.01)
+#
+#     return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
+
+def unpack_params(params, n_components):
+    dx_list = params[0:n_components]
+    dy_list = params[n_components:2*n_components]
+    sig_list = params[2*n_components:3*n_components]
+    q_list = params[3*n_components:4*n_components]
+    pa_list = params[4*n_components:5*n_components]
+    weight_list = params[5*n_components:6*n_components]
+    return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
+def loss_fn(params, observed_data, cen, n_components):
+    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(params, n_components)
+
+    # Convert everything to torch tensors of proper shape
+    dx_list = torch.tensor(dx_list, dtype=torch.float32)
+    dy_list = torch.tensor(dy_list, dtype=torch.float32)
+    sig_list = torch.tensor(sig_list, dtype=torch.float32)
+    q_list = torch.tensor(q_list, dtype=torch.float32)
+    pa_list = torch.tensor(pa_list, dtype=torch.float32)
+    weight_list = torch.tensor(weight_list, dtype=torch.float32)
+
+
+    # Run the model
+    model = twodgauss_multimodal(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen)
+
+    # Compare to observed_data
+    #obs = torch.tensor(observed_data.astype(np.float32))
+    loss = torch.mean((model - observed_data) ** 2)
+    return loss.item()
+def get_bounds(n_components):
+    bounds = []
+
+    for _ in range(n_components):
+        bounds.append((-3.0, 3.0))      # dx
+    for _ in range(n_components):
+        bounds.append((-3.0, 3.0))      # dy
+    for _ in range(n_components):
+        bounds.append((0.1, 2.0))       # sigma
+    for _ in range(n_components):
+        bounds.append((0.2, 1.0))       # q (axis ratio)
+    for _ in range(n_components):
+        bounds.append((0.0, 180.0))     # PA in degrees
+    for _ in range(n_components):
+        bounds.append((0.01, 1.0))      # weight (raw, will get normalized)
+
+    return bounds
 
 def fit_multimodal_gaussian_to_psf(psf, cen, n_components=2, device='cpu'):
-    """
-    Fit a multimodal Gaussian to a PSF
-
-    Args:
-        psf: Point Spread Function (torch.tensor)
-        cen: center of grid
-        n_components: number of Gaussian components to fit
-        device: device to use
-
-    Returns:
-        dx_list: list of x offsets
-        dy_list: list of y offsets
-        sig_list: list of sigma values
-        q_list: list of axis ratios
-        pa_list: list of position angles
-        weight_list: list of component weights
-    """
-    import torch
-    from psf_matching.utils import fit_gaussian_to_psf
-
-    # First, fit a single Gaussian to get initial estimates
-    dx0, dy0, sig0, q0, pa0 = fit_gaussian_to_psf(psf, cen, device)
-    dx0 = 0
-    dy0 = 0
-    # Initialize parameters for multiple components
-    dx_list = []
-    dy_list = []
-    sig_list = []
-    q_list = []
-    pa_list = []
-    weight_list = []
-
-    # Create perturbed versions of the single Gaussian fit for initialization
-    for i in range(n_components):
-        # Add some random perturbation to differentiate components
-        perturbation = 0.1 * (i + 1) / n_components
-
-        dx_list.append(dx0 * (1 + perturbation * (torch.rand(1).item() - 0.5)))
-        dy_list.append(dy0 * (1 + perturbation * (torch.rand(1).item() - 0.5)))
-        sig_list.append(sig0 * (1 + perturbation * (torch.rand(1).item() - 0.5)))
-        q_list.append(torch.clamp(q0 * (1 + perturbation * (torch.rand(1).item() - 0.5)), 0.3, 1.0))
-        pa_list.append((pa0 + perturbation * 20 * (torch.rand(1).item() - 0.5)) % 360)
-        weight_list.append(1.0 / n_components)  # Equal weights initially
-
+    rng = np.random.default_rng(seed=42)
+    bounds = get_bounds(n_components)
+    cen_sol = int((psf.shape[0]-1)/2)
+    result = differential_evolution(
+        loss_fn,
+        bounds=bounds,
+        args=(psf, cen_sol, n_components),
+        strategy='best1bin',
+        maxiter=20,
+        popsize=30,
+        mutation=(0.5, 1),
+        recombination=0.7,
+        tol=0.01,
+        polish=True,  # Refines with L-BFGS-B at the end
+        disp=False,
+        workers=1,
+        rng=rng
+    )
+    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(result.x, n_components)
+    sig_list = sig_list/5
     return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
 
 

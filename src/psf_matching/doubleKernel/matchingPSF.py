@@ -1,17 +1,37 @@
 import os
 import torch
 import numpy as np
-
+import random
 from psf_matching.lossTracker import LossTracker
 from psf_matching.utils import get_device, twodgauss, twodgauss_np, convolve, fit_gaussian_to_psf, \
     fit_multimodal_gaussian_to_psf, twodmoffat, twodgauss_multimodal
-
+import logging
+logger = logging.getLogger(__name__)
 # device = get_device()
 EPSILON = 1e-8
 
 def total_variation(kernel):
-    return torch.sum(torch.abs(kernel[:, :-1] - kernel[:, 1:])) + \
-           torch.sum(torch.abs(kernel[:-1, :] - kernel[1:, :]))
+    tv_h = torch.sum(torch.abs(kernel[:, :-1] - kernel[:, 1:]))
+    tv_v = torch.sum(torch.abs(kernel[:-1, :] - kernel[1:, :]))
+    tv_d1 = torch.sum(torch.abs(kernel[:-1, :-1] - kernel[1:, 1:]))
+    tv_d2 = torch.sum(torch.abs(kernel[1:, :-1] - kernel[:-1, 1:]))
+    return tv_h + tv_v + 0.5 * (tv_d1 + tv_d2)
+
+def l2_norm_penalty(dx_list, dy_list):
+    """
+    Calculate an L2 norm penalty for the dx and dy parameters.
+
+    Args:
+        dx_list: List of dx parameters for each component.
+        dy_list: List of dy parameters for each component.
+
+    Returns:
+        penalty: L2 norm penalty.
+    """
+    dx_mean = torch.mean(torch.tensor(dx_list))
+    dy_mean = torch.mean(torch.tensor(dy_list))
+    penalty = torch.sum((torch.tensor(dx_list) - dx_mean) ** 2) + torch.sum((torch.tensor(dy_list) - dy_mean) ** 2)
+    return penalty
 
 def size_penalty(sig_k1, sig_k2, threshold=None, alpha=1.0):
     """
@@ -34,46 +54,11 @@ def size_penalty(sig_k1, sig_k2, threshold=None, alpha=1.0):
     return sigma_size + torch.log1p(excess) * alpha
 
 
-def size_penalty_moffat(alpha_k1, beta_k1, alpha_k2, beta_k2, threshold=None, alpha=1.0):
-    """
-    Threshold-based penalty for Moffat parameters with automatic threshold scaling.
-
-    Args:
-        alpha_k1: kernel 1 alpha parameter (width)
-        beta_k1: kernel 1 beta parameter (wing behavior)
-        alpha_k2: kernel 2 alpha parameter (width)
-        beta_k2: kernel 2 beta parameter (wing behavior)
-        threshold: size threshold (if None, uses adaptive threshold)
-        alpha: controls how aggressively penalty grows
-    """
-    # For Moffat, effective size is influenced by both alpha and beta
-    # In the Moffat profile, variance ~ alpha²/(beta-1) for beta > 1
-    # So we use this to create a size measure
-
-    # Ensure beta is > 1 to avoid singularity
-    beta_k1_safe = torch.clamp(beta_k1, min=1.1)
-    beta_k2_safe = torch.clamp(beta_k2, min=1.1)
-
-    # Calculate effective size for each kernel
-    size_k1 = alpha_k1 ** 2 / (beta_k1_safe - 1.0)
-    size_k2 = alpha_k2 ** 2 / (beta_k2_safe - 1.0)
-
-    # Combined size measure
-    size = size_k1 + size_k2
-
-    # If no threshold provided, use adaptive threshold
-    if threshold is None:
-        # Use average of both kernel sizes
-        avg_size = (size_k1 + size_k2) / 2.0
-        threshold = max(1.0, avg_size)
-
-    excess = torch.relu(size - threshold)
-    return size + torch.log1p(excess) * alpha
 
 
 def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch.tensor(1e-3),
                   noise_level2=torch.tensor(1e-3), device='cpu', img_variance=1, n_pixels=1,
-                  use_moffat=True, use_multimodal=False, n_components=2):
+                  use_multimodal=False, n_components=2):
     """
     Calculate the loss function with the appropriate penalties
 
@@ -84,7 +69,6 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
         params: parameters of the kernels (torch.tensor)
         noise_level1: noise level of PSF 1 (torch.tensor)
         noise_level2: noise level of PSF 2 (torch.tensor)
-        use_moffat: whether to use Moffat profile (True) or Gaussian (False)
         use_multimodal: whether to use multimodal Gaussian
         n_components: number of components in multimodal Gaussian
 
@@ -126,14 +110,6 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
         size_penalty_loss = 0
         for i in range(n_components):
             size_penalty_loss += size_penalty(sig1_list[i], sig2_list[i])
-    elif use_moffat:
-        # Unpack parameters for Moffat profile
-        s1, o1, dx1, dy1, alpha_k1, beta_k1, q1, pa_k1, alpha_k2, beta_k2, q2, pa_k2 = params
-
-        # Create Moffat kernels
-        kernel1 = twodmoffat(dx1, dy1, alpha_k1, beta_k1, q1, pa_k1, cen, device=device)
-        kernel2 = twodmoffat(0, 0, alpha_k2, beta_k2, q2, pa_k2, cen, device=device)
-        size_penalty_loss = size_penalty_moffat(alpha_k1, beta_k1, alpha_k2, beta_k2)
     else:
         # Unpack parameters for Gaussian profile (original behavior)
         s1, o1, dx1, dy1, sig_k1, q1, pa_k1, sig_k2, q2, pa_k2 = params
@@ -146,27 +122,29 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
     # Add image matching term but with small weight
     conv1 = s1 * convolve(psf1, kernel1) + o1
     conv2 = convolve(psf2, kernel2)
-
     # Calculate residual
     weighted_residual = (conv1 - conv2)
-
     # Get all loss components
     image_match_loss = torch.sum(weighted_residual ** 2) / (n_pixels * img_variance)
-
-    size_scale = 2e-2
-
-    total_loss = image_match_loss + size_scale * size_penalty_loss
-
+    size_scale = 1e-1
+    total_loss = image_match_loss #+ size_scale * size_penalty_loss
     smoothness_penalty = total_variation(kernel1) + total_variation(kernel2)
-    tv_weight = 1e-3  # tune this
-    total_loss += tv_weight * smoothness_penalty
-
+    smoothness_weight = 5e-2
+    #total_loss += smoothness_weight * smoothness_penalty
+    l2_norm_penalty_loss = l2_norm_penalty(dx1_list, dy1_list) + l2_norm_penalty(dx2_list, dy2_list)
+    #l2_norm_weight = 5e-3
+    #total_loss += l2_norm_weight * l2_norm_penalty_loss
+    penalty_scale = image_match_loss.detach()  # Only take scalar value, no gradient
+    total_loss = image_match_loss
+    total_loss += size_penalty_loss * (0.1 * penalty_scale)
+    total_loss += smoothness_penalty * (0.2 * penalty_scale)
+    total_loss += l2_norm_penalty_loss * (0.05 * penalty_scale)
     # Track losses if tracker is provided
     if loss_tracker is not None:
         loss_tracker.update(
             image_match_loss=image_match_loss,
             size_penalty_loss=size_scale * size_penalty_loss,
-            smoothness_penalty_loss = tv_weight * smoothness_penalty,
+            smoothness_penalty_loss = smoothness_weight * smoothness_penalty,
             total_loss=total_loss,
             regularization=torch.tensor(0.0, device=device),
         )
@@ -181,7 +159,7 @@ class LangevinOptimizer:
     """
 
     def __init__(self, img1, img2, im1_noise, im2_noise, cen, n_steps=10000, step_size=2e-3, temperature=1e-2,
-                 noise_scale=1e-2, verbose=True, use_moffat=False, use_multimodal=True, n_components=2, device='cpu'):
+                 noise_scale=1e-2, verbose=True, use_multimodal=True, n_components=2, device='cpu'):
         """
         Initialize the optimizer
         Args:
@@ -213,11 +191,10 @@ class LangevinOptimizer:
         self.smoothing_factor = 0.9
         self.G_alpha = 0.9
         self.verbose = verbose
-        self.tracker = LossTracker(loss_path="./runs")
-        if not os.path.isdir("./runs"):
-            os.mkdir("./runs")
+        self.tracker = None  # LossTracker(loss_path="./runs")
+        #if not os.path.isdir("./runs"):
+        #    os.mkdir("./runs")
 
-        self.use_moffat = use_moffat
         self.use_multimodal = use_multimodal
         self.n_components = n_components
 
@@ -250,23 +227,6 @@ class LangevinOptimizer:
                     f'pa_k2_{i}': (0.0, 360.0),
                     f'weight2_{i}': (0.01, 1.0),
                 })
-        elif self.use_moffat:
-            self.bounds = {
-                's1': (0.01, 10),
-                'o1': (-1, 1),
-                'dx1': (-2.5, 2.5),
-                'dy1': (-2.5, 2.5),
-                # Kernel 1 - Moffat parameters
-                'alpha_k1': (0.01, 2.0),
-                'beta_k1': (1.1, 10.0),  # beta must be > 1 for normalization
-                'q1': (0.3, 1.2),
-                'pa_k1': (0.0, 360.0),
-                # Kernel 2 - Moffat parameters
-                'alpha_k2': (0.01, 2.0),
-                'beta_k2': (1.1, 10.0),
-                'q2': (0.3, 1.2),
-                'pa_k2': (0.0, 360.0)
-            }
         else:
             self.bounds = {
                 's1': (0.01, 10),
@@ -293,11 +253,7 @@ class LangevinOptimizer:
         Returns:
             parameters (torch.tensor)
         """
-        # Fit Gaussian to PSF2 for kernel1
-        _, _, sig1, q1, pa1 = fit_gaussian_to_psf(self.img2, self.cen, self.device)
 
-        # Fit Gaussian to PSF1 for kernel2
-        _, _, sig2, q2, pa2 = fit_gaussian_to_psf(self.img1, self.cen, self.device)
         if self.use_multimodal:
             # Fit multimodal Gaussian to PSFs for initialization
             dx1_list, dy1_list, sig1_list, q1_list, pa1_list, weight1_list = fit_multimodal_gaussian_to_psf(
@@ -332,27 +288,13 @@ class LangevinOptimizer:
                 self.bounds[f'sig_k2_{i}'] = (self.bounds[f'sig_k2_{i}'][0], float(sig2_list[i] * 2))
 
             return params
-        elif self.use_moffat:
-            # Convert Gaussian sigma to Moffat alpha (approximation)
-            # For beta=4, alpha ≈ sigma
-            beta1 = torch.tensor(4.0, device=self.device)
-            beta2 = torch.tensor(4.0, device=self.device)
-            alpha1 = sig1
-            alpha2 = sig2
-
-            params = torch.tensor([
-                1, 0,  # s1, o1
-                0, 0,  # dx, dy
-                alpha1, beta1, q1, pa1,
-                alpha2, beta2, q2, pa2
-            ], dtype=torch.float32, requires_grad=True, device=self.device)
-
-            # Update bounds based on initial values
-            self.bounds['alpha_k1'] = (self.bounds['alpha_k1'][0], alpha1 * 2)
-            self.bounds['alpha_k2'] = (self.bounds['alpha_k2'][0], alpha2 * 2)
 
         else:  # Normal single 2dgaussian
+            # Fit Gaussian to PSF2 for kernel1
+            _, _, sig1, q1, pa1 = fit_gaussian_to_psf(self.img2, self.cen, self.device)
 
+            # Fit Gaussian to PSF1 for kernel2
+            _, _, sig2, q2, pa2 = fit_gaussian_to_psf(self.img1, self.cen, self.device)
             params = torch.tensor([
                 1, 0,  # s1, o1
                 0, 0,  # dx, dy
@@ -397,10 +339,6 @@ class LangevinOptimizer:
             # Add names for kernel 2 weights
             for i in range(self.n_components):
                 names.append(f'weight2_{i}')
-        elif self.use_moffat:
-            names = ['s1', 'o1', 'dx1', 'dy1',
-                     'alpha_k1', 'beta_k1', 'q1', 'pa_k1',
-                     'alpha_k2', 'beta_k2', 'q2', 'pa_k2']
         else:
             names = ['s1', 'o1', 'dx1', 'dy1',
                      'sig_k1', 'q1', 'pa_k1',
@@ -470,7 +408,7 @@ class LangevinOptimizer:
                                      eps=1e-8)  # slightly larger eps for stability
         scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
             optimizer,
-            T_0=1000,  # Same less aggressive settings
+            T_0=8000,  # Same less aggressive settings
             T_mult=2,
             eta_min=1e-5
         )
@@ -500,7 +438,6 @@ class LangevinOptimizer:
                 noise_level1=self.img1_noise, noise_level2=self.img2_noise,
                 device=self.device,
                 img_variance=self.img_variance, n_pixels=self.n_pixels,
-                use_moffat=self.use_moffat,
                 use_multimodal=self.use_multimodal,
                 n_components=self.n_components
             )
@@ -558,26 +495,35 @@ class LangevinOptimizer:
                     steps_since_best = 0  # Reset counter
             # **Early Stopping Condition**
             if steps_since_improvement > patience:
-                print(f"Early stopping at step {step}: No improvement for {patience} steps")
+                logger.info(f"Early stopping at step {step}: No improvement for {patience} steps")
                 break
             if (step + 1) % 1000 == 0 and self.verbose:
+                logger.info(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
                 print(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
         # After optimization, save the results
-        self.tracker.save_to_csv(f'{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv')
-        self.tracker.plot_losses(save_path=f'{self.tracker.loss_path}/loss_evolution.png')
+        # self.tracker.save_to_csv(f'{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv')
+        # self.tracker.plot_losses(save_path=f'{self.tracker.loss_path}/loss_evolution.png')
         return best_params, best_loss
 
 
-def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000, use_moffat=False,
-                          use_multimodal=False, n_components=2, device='cpu'):
+def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000,
+                          use_multimodal=False, n_components=2, device='cpu', verbose=True, seed=None):
     """Wrapper function for easy use"""
     if cen is None:
         # Center should be half the size (minus 0.5 for 0-indexing)
         cen = max(img1.shape[0], img2.shape[0]) // 2
-    optimizer = LangevinOptimizer(img1, img2, img1_noise, img2_noise, cen, n_steps, use_moffat=use_moffat,
+        # Set seed for reproducibility if provided
+    if seed is not None:
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        np.random.seed(seed)
+        random.seed(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+    optimizer = LangevinOptimizer(img1, img2, img1_noise, img2_noise, cen, n_steps,
                                   use_multimodal=use_multimodal,
                                   n_components=n_components,
-                                  device=device
+                                  device=device, verbose=verbose
                                   )
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss
