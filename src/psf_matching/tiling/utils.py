@@ -21,11 +21,6 @@ import random
 warnings.filterwarnings('ignore', module='astropy')
 warnings.filterwarnings('ignore', module='photutils')
 
-def resize_image_array(img_array, width, height):
-    img = Image.fromarray((img_array * 255).astype(np.uint8) if img_array.max() <= 1 else img_array.astype(np.uint8))  # Convert to PIL Image
-    img_resized = img.resize((width, height))  # Resize
-    return np.array(img_resized)
-
 
 def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
     """
@@ -53,21 +48,17 @@ def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), posi
     --------
     list of Cutout2D objects, list of positions
     """
-
     # Get WCS if available (for proper coordinate handling)
     try:
         wcs = WCS(header)
     except:
         wcs = None
-
     # Get image dimensions
     image_height, image_width = data.shape
-
     # If positions aren't provided, create a grid based on specified grid_size
     if positions is None:
         positions = []
         rows, cols = grid_size
-
         # Calculate step sizes for even spacing
         x_step = (image_width - 2 * buffer_size) // max(1, cols - 1) if cols > 1 else (image_width - 2 * buffer_size)
         y_step = (image_height - 2 * buffer_size) // max(1, rows - 1) if rows > 1 else (image_height - 2 * buffer_size)
@@ -80,32 +71,25 @@ def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), posi
                     x = image_width // 2
                 else:
                     x = buffer_size + j * x_step
-
                 if rows == 1:
                     y = image_height // 2
                 else:
                     y = buffer_size + i * y_step
-
                 positions.append((x, y))
 
     # Create cutouts
     cutouts = []
-
     for idx, (center_x, center_y) in enumerate(positions):
         # Create the cutout with buffer zone
         cutout = Cutout2D(data, position=(center_x, center_y),
                           size=(tile_size[0] + 2 * buffer_size, tile_size[1] + 2 * buffer_size),
                           wcs=wcs, mode='partial')
-
         cutouts.append(cutout)
-
         # Create a new FITS HDU with the cutout data
         new_hdu = fits.PrimaryHDU(cutout.data)
-
         # Update the header with WCS info if available
         if wcs is not None and cutout.wcs is not None:
             new_hdu.header.update(cutout.wcs.to_header())
-
         # Save the cutout
         new_hdul = fits.HDUList([new_hdu])
         output_file = f"tiles/{output_prefix}_tile_{idx}.fits"
@@ -132,27 +116,21 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
     # Open the FITS file
     hdul = fits.open(fits_file)
     data = hdul[0].data
-
     # Get image dimensions
     image_height, image_width = data.shape
-
     # If positions aren't provided, create a grid based on specified grid_size
     if positions is None:
         positions = []
         rows, cols = grid_size
-
         # Leave margin around edges to keep full tiles within the image
         margin_x = tile_size[0] // 2
         margin_y = tile_size[1] // 2
-
         # Calculate available space after accounting for margins
         available_width = image_width - 2 * margin_x
         available_height = image_height - 2 * margin_y
-
         # Calculate step sizes for even spacing
         x_step = available_width // max(1, cols - 1) if cols > 1 else available_width
         y_step = available_height // max(1, rows - 1) if rows > 1 else available_height
-
         # Generate positions based on the grid size
         for i in range(rows):
             for j in range(cols):
@@ -161,45 +139,35 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
                     x = margin_x + available_width // 2
                 else:
                     x = margin_x + j * x_step
-
                 if rows == 1:
                     y = margin_y + available_height // 2
                 else:
                     y = margin_y + i * y_step
-
                 positions.append((x, y))
-
     # Create a plot to visualize the tiling
     plt.figure(figsize=(12, 10))
-    plt.imshow(data, cmap=cmc.lipari, origin='lower')
-
+    data_visualize = np.log10(np.where(data < 1e-8, 1e-18, data))
+    plt.imshow(data_visualize, cmap=cmc.lipari, origin='lower', vmin=0, vmax=np.nanpercentile(data_visualize, 99))
     # Draw tile boundaries
     half_width = tile_size[0] // 2
     half_height = tile_size[1] // 2
-
     for idx, (center_x, center_y) in enumerate(positions):
         # Calculate tile corners
         left = max(0, center_x - half_width)
         right = min(image_width - 1, center_x + half_width)
         bottom = max(0, center_y - half_height)
         top = min(image_height - 1, center_y + half_height)
-
         # Draw rectangle
         plt.plot([left, right, right, left, left],
                  [bottom, bottom, top, top, bottom], 'r-', linewidth=2)
-
         # Draw center
         plt.plot(center_x, center_y, 'ko')
-
         # Add tile number
         plt.text(center_x, center_y, f"{idx+1}", color='white',
                  fontsize=12, ha='center', va='center',
                  bbox=dict(facecolor='black', alpha=0.7, pad=2))
-
     rows, cols = grid_size if positions is None else (1, len(positions))
     plt.title(f"FITS Image Tiling - {rows}x{cols} Grid with {tile_size[0]}x{tile_size[1]} pixel tiles")
-
-    plt.title(f"FITS Image Tiling - {grid_size[0]}x{grid_size[1]} Grid")
     plt.colorbar(label='Flux', shrink=0.54)
     plt.tight_layout()
     if output_folder:
@@ -212,21 +180,25 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
     hdul.close()
 
 
-
 def create_epsf_tile(tile_ct):
     """
     Create ePSF for a single tile
     Before running create_epsf we remove any hotpixels
 
+    Parameters
+    ----------
+
+    tile_ct : int
+        Current tile
     """
     image1_path = f'./tiles/image1_tile_{tile_ct}.fits'
     image2_path = f'./tiles/image2_tile_{tile_ct}.fits'
     image1 = fits.open(image1_path)[0]
     image2 = fits.open(image2_path)[0]
-
+    # Clean data
     image1_clean, _ = cosmicray_lacosmic(image1.data, gain=0.04, readnoise=1)
     image2_clean, _ = cosmicray_lacosmic(image2.data, gain=0.04, readnoise=1)
-    try:
+    try:  # Create epsfs
         psf1, _ = create_epsf(image1_clean, maxiters=20)
         psf2, _ = create_epsf(image2_clean, maxiters=20)
         psf1 = psf1[1:-1, 1:-1]
@@ -238,23 +210,6 @@ def create_epsf_tile(tile_ct):
     return tile_ct, psf1, psf2
 
 
-# Process tiles in parallel with progress tracking
-def process_all_tiles(num_tiles, n_jobs=-1):
-    psf1_list = {}
-    psf2_list = {}
-
-    # Use joblib_progress for displaying progress
-    with joblib_progress("Processing EPSF tiles", total=num_tiles):
-        results = Parallel(n_jobs=n_jobs, backend='threading')(
-            delayed(create_epsf_tile)(tile_ct) for tile_ct in range(num_tiles)
-        )
-
-    # Process results
-    for tile_ct, psf1, psf2 in results:
-        psf1_list[tile_ct] = psf1
-        psf2_list[tile_ct] = psf2
-
-    return psf1_list, psf2_list
 
 
 def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device, seed=None):
@@ -491,117 +446,42 @@ def collect_params(best_params_dict, num_tiles, n_components, size, device):
 
 
 def interpolate_from_tiles(original_shape, positions, **param_dict):
-    """
-    Interpolate values of kernel over the entire field
-
-    Parameters
-    ----------
-    original_shape : tuple
-        Shape of the original image
-    positions : list
-        List of positions where we have kernel values already
-    ** param_dict: dict
-        Dictionaries for variables to interpolate over
-    """
-    import torch
-    import numpy as np
-    from scipy.interpolate import RBFInterpolator
-
+    """Interpolate parameters from individual tiles to cover the full image."""
+    from scipy.interpolate import LinearNDInterpolator
     points = np.array(positions)
     grid_y, grid_x = np.mgrid[0:original_shape[0], 0:original_shape[1]]
     grid_coords = np.vstack((grid_x.flatten(), grid_y.flatten())).T
 
     results = {}
 
-    for param_name, vals_tiles in param_dict.items():  # For each tile
-        num_values = len(vals_tiles[0])
+    for param_name, vals_tiles in param_dict.items():
+        print(param_name)
+        print(vals_tiles)
+        if param_name in ('s1', 'o1'):
+            num_values = len(vals_tiles)
+        else:
+            num_values = len(vals_tiles[0])
         param_results = []
 
         for i in range(num_values):
-            values = np.array([
-                vals[i].cpu().numpy() if isinstance(vals[i], torch.Tensor) else vals[i]
-                for vals in vals_tiles
-            ])  # Collect values in each tile
-
-            rbf = RBFInterpolator(points, values, kernel='linear', epsilon=10)  # Set up interpolator
-            interpolated = rbf(grid_coords).reshape(original_shape)  # Interpolate
-
+            if param_name in ('s1', 'o1'):
+                values = vals[i]
+            else:
+                values = np.array([
+                    vals[i].cpu().numpy() if isinstance(vals[i], torch.Tensor) else vals[i]
+                    for vals in vals_tiles
+                ])
+            interpolator = LinearNDInterpolator(points, values)
+            interpolated = interpolator(grid_coords).reshape(original_shape)
             if any(isinstance(vals[0], torch.Tensor) for vals in vals_tiles):
                 interpolated = torch.tensor(interpolated, dtype=torch.float32)
-
             param_results.append(interpolated)
 
         results[param_name] = param_results
 
     return results
 
-def extract_values_at_position(interpolated_list, key, i, j):
-    """
-    Extract values at position (i, j) from each tensor in the list associated with the given key.
 
-    Parameters:
-    -----------
-    interpolated_list : dict
-        Dictionary containing lists of tensors.
-    key : str
-        Key to access the list of tensors in the dictionary.
-    i : int
-        Row index.
-    j : int
-        Column index.
-
-    Returns:
-    --------
-    list
-        List of values at position (i, j) from each tensor.
-    """
-    return [tensor[i, j] for tensor in interpolated_list[key]]
-
-def extract_kernel_and_convolution(image, interpolated_list, position, cen, kernel_num, device):
-    """
-    Extract the kernel at one position and convolution at the position
-
-    Parameters:
-        image: torch.Tensor
-        Image tensor
-        interpolated_list: dictionary
-            dictionary of interpolated values
-        position: tuple
-            Position in the image to extract the kernel at (x,y)
-        cen: int
-            center of the kernel
-        kernel_num: int
-            Kernel number (either 1 or 2)
-        device: str
-        Device to use (cuda or cpu)
-    """
-    j,i = position
-    # Create the kernel
-    if kernel_num == 1:
-        kernel = twodgauss_multimodal(
-            extract_values_at_position(interpolated_list, 'dx1', i, j),
-            extract_values_at_position(interpolated_list, 'dy1', i, j),
-            extract_values_at_position(interpolated_list, 'sig1', i, j),
-            extract_values_at_position(interpolated_list, 'q1', i, j),
-            extract_values_at_position(interpolated_list, 'pa1', i, j),
-            extract_values_at_position(interpolated_list, 'weight1', i, j),
-            cen=cen, device=device
-        )
-    elif kernel_num == 2:
-        kernel = twodgauss_multimodal(
-            extract_values_at_position(interpolated_list, 'dx2', i, j),
-            extract_values_at_position(interpolated_list, 'dy2', i, j),
-            extract_values_at_position(interpolated_list, 'sig2', i, j),
-            extract_values_at_position(interpolated_list, 'q2', i, j),
-            extract_values_at_position(interpolated_list, 'pa2', i, j),
-            extract_values_at_position(interpolated_list, 'weight2', i, j),
-            cen=cen, device=device
-        )
-    else:
-        print("Kernel number must be 1 or 2")
-    region = image[j-cen:j+cen+1, i-cen:i+cen+1]
-    conv = torch.tensordot(region, kernel).item()
-    return kernel, conv
 
 def create_kernel_mosaic(image_data, interpolated_list, cen, kernel_num, device):
     """

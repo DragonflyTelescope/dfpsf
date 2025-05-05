@@ -13,11 +13,19 @@ def size_penalty(sig_k, threshold=None, alpha=1.0):
     """
     Threshold-based penalty for sigma values with automatic threshold scaling.
 
-    Args:
-        sig_k1: kernel size 1 (torch.tensor)
-        sig_k2: kernel size 2 (torch.tensor)
-        threshold: size threshold for sigmas (if None, uses adaptive threshold)
-        alpha: controls how aggressively penalty grows (reduced from default 2.0)
+    Parameters
+    ----------
+    sig_k: torch.tensor
+        Kernel size  (torch.tensor)
+    threshold: float
+        Size threshold for sigmas (if None, uses adaptive threshold)
+    alpha: float
+        Controls how aggressively penalty grows (reduced from default 2.0)
+
+    Returns
+    -------
+    penalty: float
+        Size penalty velue
     """
     # Calculate base size using only sigma values
     sigma_size = sig_k ** 2
@@ -38,19 +46,29 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
     """
     Calculate the loss function with the appropriate penalties
 
-    Args:
-        psf1: PSF 1 (torch.tensor)
-        psf2: PSF 2 (torch.tensor)
-        cen: center of distribution
-        params: parameters of the kernels (torch.tensor)
-        noise_level1: noise level of PSF 1 (torch.tensor)
-        noise_level2: noise level of PSF 2 (torch.tensor)
-        use_moffat: whether to use Moffat profile (True) or Gaussian (False)
-        use_multimodal: whether to use multimodal Gaussian
-        n_components: number of components in multimodal Gaussian
+    Parameters
+    ----------
+    psf1: torch.tensor
+        PSF 1
+    psf2: torch.tensor
+        PSF 2
+    cen: int
+        Center of distribution
+    params: torch.tensor
+        Parameters of the kernels
+    noise_level1: torch.tensor
+        Noise level of PSF 1
+    noise_level2: torch.tensor
+        Noise level of PSF 2
+    use_multimodal: bool
+        Whether to use multimodal Gaussian
+    n_components: int
+        Number of components in multimodal Gaussian
 
-    Returns:
-        log_likelihood: log likelihood function
+    Returns
+    -------
+    log_likelihood: float
+        Log likelihood function evaluation
     """
     if use_multimodal:
         # Calculate parameter offset based on number of components
@@ -131,17 +149,37 @@ class LangevinOptimizer:
     def __init__(self, img1, img2, im1_noise, im2_noise, cen, n_steps=10000, step_size=1e-3, temperature=1e-2, noise_scale=1e-2, verbose=True, use_moffat=False, use_multimodal=True, n_components=2, device='cpu'):
         """
         Initialize the optimizer
-        Args:
-            img1: image or initial psf (torch.tensor)
-            img2: image or initial psf (torch.tensor)
-            im1_noise: noise level of PSF 1 (float)
-            im2_noise: noise level of PSF 2 (float)
-            cen: center of Gaussian distribution
-            n_steps: number of steps
-            step_size: step size (learning rate)
-            temperature: Langevin temperature
-            noise_scale: noise level in Langevin Optimizer
-            verbose: boolean determining outputs (default True)
+
+        Parameters
+        ----------
+        img1 : torch.Tensor
+            Source image or PSF to be convolved.
+        img2 : torch.Tensor
+            Target image or PSF to match.
+        im1_noise : float
+            Estimated noise level in `img1` for loss scaling.
+        im2_noise : float
+            Estimated noise level in `img2` for loss scaling.
+        cen : int
+            Center of the Gaussian or Moffat kernel grid.
+        n_steps : int, optional
+            Total number of Langevin optimization steps to perform (default: 10000).
+        step_size : float, optional
+            Step size (learning rate) for Langevin updates (default: 1e-3).
+        temperature : float, optional
+            Initial Langevin temperature controlling stochasticity (default: 1e-2).
+        noise_scale : float, optional
+            Noise level added during Langevin steps (default: 1e-2).
+        verbose : bool, optional
+            If True, prints status and loss during optimization (default: True).
+        use_moffat : bool, optional
+            If True, uses a Moffat PSF model instead of a Gaussian (default: False).
+        use_multimodal : bool, optional
+            If True, fits a sum of Gaussians as the PSF model (default: True).
+        n_components : int, optional
+            Number of Gaussian components if `use_multimodal=True` (default: 2).
+        device : str or torch.device, optional
+            Device on which to run computations (e.g., 'cpu' or 'cuda') (default: 'cpu').
         """
         self.img1 = img1
         self.img2 = img2
@@ -233,8 +271,11 @@ class LangevinOptimizer:
     def initialize_parameters(self):
         """
         Initialize the parameters to a simple Gaussian distribution with no ellipticity
-        Returns:
-            parameters (torch.tensor)
+
+        Returns
+        -------
+        parameters: torch.tensor
+            Initial parameters
         """
         # Fit Gaussian to PSF2 for kernel1
         k_init = deconvolve_psfs(self.img1, self.img2)
@@ -248,27 +289,20 @@ class LangevinOptimizer:
 
             dx2_list, dy2_list, sig2_list, q2_list, pa2_list, weight2_list = fit_multimodal_gaussian_to_psf(
                 self.img1, self.cen, n_components=self.n_components, device=self.device)
-
             # Combine all parameters into a flat list
             params_list = [1.0, 0.0]  # s1, o1
-
             # Add kernel 1 parameters
             for i in range(self.n_components):
                 params_list.extend([dx1_list[i], dy1_list[i], sig1_list[i], q1_list[i], pa1_list[i]])
-
             # Add kernel 1 weights
             params_list.extend(weight1_list)
-
             # Add kernel 2 parameters
             for i in range(self.n_components):
                 params_list.extend([dx2_list[i], dy2_list[i], sig2_list[i], q2_list[i], pa2_list[i]])
-
             # Add kernel 2 weights
             params_list.extend(weight2_list)
-
             # Convert to tensor
             params = torch.tensor(params_list, dtype=torch.float64, requires_grad=True, device=self.device)
-
             # Update bounds based on initial values (optional)
             for i in range(self.n_components):
                 self.bounds[f'sig_k1_{i}'] = (self.bounds[f'sig_k1_{i}'][0], float(sig1_list[i] * 2))
@@ -296,11 +330,14 @@ class LangevinOptimizer:
         1. position angle must be within 360 degrees
         2. bounds defined in __init__ for each parameter
 
-        Args:
-            params: initial parameters (torch.tensor)
+        Parameters
+        ----------
+        params: torch.tensor
+            initial parameters
 
-        Returns:
-            constrained parameters (torch.tensor)
+        Returns
+        -------
+        constrained parameters: torch.tensor
         """
         if self.use_multimodal:
             # Create parameter names list for multimodal Gaussian
@@ -362,6 +399,21 @@ class LangevinOptimizer:
         return params
 
     def get_temperature(self, step, cycle_length=torch.tensor(500)):
+        """
+        Calculate temperature using cosine annealing for Langevin dynamics
+
+        Parameters
+        ----------
+        step: int
+            Current step
+        cycle_length: int
+            Length of cosine annealing cycle
+
+        Returns
+        -------
+        temperature: float
+            Current temperature
+        """
         # Overall decay
         base_temp = self.initial_temperature * (0.99 ** (step // 100))
         # Add cyclic component
@@ -373,11 +425,14 @@ class LangevinOptimizer:
 
     def optimize(self):
         """
-        Run Langevin optimization using Adam
+        Run Langevin optimization using the Adam optimizer with early stopping and recovery.
 
-        Returns:
-            best_params (torch.tensor)
-            best_loss (float)
+        Returns
+        -------
+        best_params: torch.tensor
+            List of best parameter values
+        best_loss: float
+            Best loss value
         """
         params = self.initialize_parameters()
         optimizer = torch.optim.Adam([params],
@@ -471,7 +526,41 @@ class LangevinOptimizer:
 
 
 def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000, use_multimodal=False, n_components=2, device='cpu'):
-    """Wrapper function for easy use"""
+    """
+    Wrapper function for easy use of Langevin optimization
+
+    Parameters
+    ----------
+    img1 : torch.Tensor
+        The source image to be convolved.
+    img2 : torch.Tensor
+        The target image to match after convolution.
+    img1_noise : float, optional
+        Estimated noise level in `img1` for loss regularization (default: 1e-8).
+    img2_noise : float, optional
+        Estimated noise level in `img2` for loss regularization (default: 1e-8).
+    cen : int, optional
+        Center index of the kernel grid. If None, it is inferred from the input image shapes.
+    n_steps : int, optional
+        Number of Langevin optimization steps to perform (default: 1000).
+    use_multimodal : bool, optional
+        Whether to use a multimodal (multi-Gaussian) PSF model (default: False).
+    n_components : int, optional
+        Number of Gaussian components to use if `use_multimodal=True` (default: 2).
+    device : str or torch.device, optional
+        Device to perform computation on (e.g., 'cpu' or 'cuda') (default: 'cpu').
+    verbose : bool, optional
+        If True, prints progress during optimization (default: True).
+    seed : int, optional
+        Random seed for reproducibility. If None, randomness is uncontrolled (default: None).
+
+    Returns
+    -------
+    best_params : list
+        List of parameters (e.g., dx, dy, sigma, q, pa, weights) that yielded the lowest loss.
+    best_loss : float
+        Final loss value corresponding to the best parameters.
+    """
     if cen is None:
         # Center should be half the size (minus 0.5 for 0-indexing)
         cen = max(img1.shape[0], img2.shape[0]) // 2
