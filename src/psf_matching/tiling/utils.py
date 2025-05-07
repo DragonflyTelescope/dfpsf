@@ -1,6 +1,7 @@
 import os.path
-
+from tqdm import tqdm
 import torch
+import torch.nn.functional as F
 from astropy.io import fits
 from astropy.wcs import WCS
 import matplotlib.pyplot as plt
@@ -14,13 +15,20 @@ from psf_matching.doubleKernel.matchingPSF import optimize_psf_langevin, convolv
 from joblib_progress import joblib_progress
 from joblib import Parallel, delayed
 import cmcrameri.cm as cmc
-from psf_matching.utils import twodgauss_multimodal
+from psf_matching.utils import twodgauss_multimodal, twodgauss_multimodal_vectorized
 from astropy.utils.exceptions import AstropyDeprecationWarning
 import warnings
 import random
 warnings.filterwarnings('ignore', module='astropy')
 warnings.filterwarnings('ignore', module='photutils')
-
+import psutil
+import logging
+from psf_matching.logger import setup_logger
+import multiprocessing as mp
+DEVICE = 'cpu'
+KERNEL_SIZE = 3
+setup_logger("log.log")
+logger = logging.getLogger(__name__)
 
 def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
     """
@@ -187,9 +195,17 @@ def create_epsf_tile(tile_ct):
 
     Parameters
     ----------
-
     tile_ct : int
         Current tile
+
+    Returns
+    -------
+    tile_ct : int
+        current tile
+    psf1: torch.Tensor
+        PSF 1
+    psf2: torch.Tensor
+        PSF 2
     """
     image1_path = f'./tiles/image1_tile_{tile_ct}.fits'
     image2_path = f'./tiles/image2_tile_{tile_ct}.fits'
@@ -232,6 +248,13 @@ def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device, seed=None):
         Device to use for processing ('cpu' or 'cuda')
     seed: int, optional
         Random seed for reproducibility
+
+    Returns
+    -------
+    tile_ct: int
+        Tile number
+    best_params: torch.Tensor
+        Parameters (e.g., dx, dy, sigma, q, pa, weights) that yielded the lowest loss.
     """
     # Set seed for reproducibility if provided
     if seed is not None:
@@ -269,10 +292,211 @@ def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device, seed=None):
     else:
         return None
 
+GLOBAL_SEED = 42
+
+
+def set_global_seed(seed):
+    """Set all random seeds to ensure reproducibility."""
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)  # Also set CUDA seeds if available
+    np.random.seed(seed)
+    random.seed(seed)
+    # Set deterministic behavior for PyTorch
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    # Set Python hash seed
+    os.environ['PYTHONHASHSEED'] = str(seed)
+    # logger.info(f"All random seeds set to {seed}")
+
+
+def bind_worker_to_core(core_id):
+    """Bind a worker process to a specific CPU core."""
+    try:
+        p = psutil.Process()
+        p.cpu_affinity([core_id])
+        logger.debug(f"Process bound to core {core_id}")
+    except AttributeError:
+        logger.warning("Could not set CPU affinity - may not be supported on this platform")
+
+
+def interpolate_from_tiles(original_shape, positions, **param_dict):
+    """
+    Interpolate parameters from individual tiles to cover the full image using LinearNDInterpolator from sklearn
+
+    Parameters
+    ----------
+    original_shape : tuple
+        Shape of the original image
+    positions : list
+        List of positions of PSFs
+    param_dict : dict
+        Dictionary of parameter lists
+
+    Returns
+    -------
+    results: np.array
+        Result of running LinearNDInterpolator
+    """
+    from scipy.interpolate import LinearNDInterpolator
+    points = np.array(positions)
+    grid_y, grid_x = np.mgrid[0:original_shape[0], 0:original_shape[1]]
+    grid_coords = np.vstack((grid_x.flatten(), grid_y.flatten())).T
+
+    results = {}
+
+    for param_name, vals_tiles in param_dict.items():
+        if param_name in ('s1', 'o1'):
+
+            # Convert to flat float32 NumPy array
+            values = np.array([
+                val.item() if isinstance(val, torch.Tensor) else val
+                for val in vals_tiles
+            ], dtype=np.float32)
+
+            # Defensive check
+            if values.ndim != 1:
+                raise ValueError(f"{param_name} values must be 1D. Got shape {values.shape}")
+            interpolator = LinearNDInterpolator(points, values)
+            interpolated = interpolator(grid_coords).reshape(original_shape)
+
+            results[param_name] = torch.tensor(interpolated, dtype=torch.float32) \
+                if isinstance(vals_tiles[0], torch.Tensor) else interpolated
+        else:
+            # Multi-component values (e.g. vector parameters per tile)
+            num_values = len(vals_tiles[0])
+            param_results = []
+            for i in range(num_values):
+                values = np.array([
+                    vals[i].cpu().numpy() if isinstance(vals[i], torch.Tensor) else vals[i]
+                    for vals in vals_tiles
+                ])
+                interpolator = LinearNDInterpolator(points, values)
+                interpolated = interpolator(grid_coords).reshape(original_shape)
+                if isinstance(vals_tiles[0][i], torch.Tensor):
+                    interpolated = torch.tensor(interpolated, dtype=torch.float32)
+                param_results.append(interpolated)
+            results[param_name] = param_results
+    return results
+
+
+def epsf_wrapper(args):
+    """Wrapper for creating ePSF tiles with proper seed management."""
+    tile_ct, core_id = args
+    # Set unique seed for this process based on tile count and core id
+    process_seed = GLOBAL_SEED# + (tile_ct * 1000) + core_id
+    set_global_seed(process_seed)
+
+    bind_worker_to_core(core_id)
+    torch.set_num_threads(1)
+
+    # logger.debug(f"Starting ePSF creation for tile {tile_ct} on core {core_id} with seed {process_seed}")
+    result = create_epsf_tile(tile_ct)
+    logger.debug(f"Completed ePSF creation for tile {tile_ct}")
+    return result
+
+
+def process_all_tiles(num_tiles, n_jobs=None):
+    """Process all tiles to extract PSFs using multiprocessing."""
+    if n_jobs is None:
+        n_jobs = min(num_tiles, psutil.cpu_count(logical=False))
+
+    # logger.info(f"Processing {num_tiles} tiles using {n_jobs} worker processes")
+
+    psf1_list = {}
+    psf2_list = {}
+    physical_cores = psutil.cpu_count(logical=False)
+
+    # Create arguments with appropriate core assignment and explicit seed control
+    args_list = [(tile_ct, tile_ct % physical_cores) for tile_ct in range(num_tiles)]
+
+    # Use context manager to ensure proper cleanup
+    ctx = mp.get_context("spawn")  # Use spawn to prevent inheriting global state
+    with ctx.Pool(processes=n_jobs) as pool:
+        # Process tiles with progress bar
+        for tile_ct, psf1, psf2 in tqdm(
+                pool.imap(epsf_wrapper, args_list),
+                total=num_tiles,
+                desc="Extracting PSFs"
+        ):
+            psf1_list[tile_ct] = psf1
+            psf2_list[tile_ct] = psf2
+
+    logger.info(f"Completed PSF extraction for {len(psf1_list)} tiles")
+    return psf1_list, psf2_list
+
+
+def process_wrapper(args):
+    """Wrapper for processing PSF pairs with explicit control over randomness."""
+    tile_ct, psf1, psf2, core_id = args
+    # Set unique seed for this process
+    process_seed = GLOBAL_SEED# + (tile_ct * 100) + core_id
+    set_global_seed(process_seed)
+
+    bind_worker_to_core(core_id)
+    torch.set_num_threads(1)
+
+    # logger.debug(f"Starting SGLD for tile {tile_ct} on core {core_id} with seed {process_seed}")
+    # Process the PSF pair with fixed settings
+    result = process_psf_pair(
+        tile_ct,
+        psf1,
+        psf2,
+        cen=KERNEL_SIZE,
+        n_components=3,
+        device=DEVICE,
+        seed=process_seed
+    )
+    logger.debug(f"Completed SGLD for tile {tile_ct}")
+    return result
+
+
+def run_multiprocessing(psf_pairs, max_workers=None):
+    """Run the PSF matching on multiple processes with controlled execution."""
+    if max_workers is None:
+        max_workers = min(len(psf_pairs), psutil.cpu_count(logical=False))
+
+    logger.info(f"Running SGLD on {len(psf_pairs)} PSF pairs using {max_workers} workers")
+
+    # Create arguments with tile information and core assignment
+    # Include core_id in the args for deterministic seed generation
+    args_list = [
+        (tile_ct, psf1, psf2, i % psutil.cpu_count(logical=False))
+        for i, (tile_ct, psf1, psf2) in enumerate(psf_pairs)
+    ]
+
+    # Process with controlled execution
+    ctx = mp.get_context("spawn")  # Use spawn to ensure clean environment per process
+    results = []
+
+    with ctx.Pool(processes=max_workers) as pool:
+        # Add a small delay between process starts to avoid resource contention
+        for result in tqdm(
+                pool.imap(process_wrapper, args_list),
+                total=len(psf_pairs),
+                desc="Running SGLD on tiles"
+        ):
+            results.append(result)
+
+    return results
 
 def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
     """
     Plot psf, kernel, and convolution for both psf1 and psf2
+
+    Parameters
+    ----------
+    psf1 : torch.Tensor
+        PSF 1
+    psf2 : torch.Tensor
+        PSF 2
+    kernel1 : torch.Tensor
+        Computed kernel associated with PSF 1
+    kernel2 : torch.Tensor
+        Computed kernel associated with PSF 2
+    s1 : torch.Tensor
+        Scaling for PSF 1
+    o1 : torch.Tensor
+        Offset for PSF 1
     """
     best_fit1 = s1*convolve(psf1, kernel1) + o1
     best_fit2 = convolve(psf2, kernel2)
@@ -286,7 +510,6 @@ def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
         (best_fit1, "Convolution 1"),
         (best_fit2, "Convolution 2"),
     ]
-
     # Process images in pairs
     for i in range(0, len(images), 2):
         # Get the pair of images
@@ -299,7 +522,6 @@ def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
         # Find shared min and max for the pair
         vmin = min(img1.min(), img2.min())
         vmax = max(img1.max(), img2.max())
-
         # Plot both images with shared limits
         try:
             im1 = axs[i//2, 0].imshow(img1.cpu().numpy(), origin="lower", vmin=vmin, vmax=vmax, cmap=cmc.lipari)
@@ -307,16 +529,13 @@ def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
         except AttributeError:
             im1 = axs[i//2, 0].imshow(img1, origin="lower", vmin=vmin, vmax=vmax, cmap=cmc.lipari)
             im2 = axs[i//2, 1].imshow(img2, origin="lower", vmin=vmin, vmax=vmax, cmap=cmc.lipari)
-
         # Set titles
         axs[i//2, 0].set_title(title1)
         axs[i//2, 1].set_title(title2)
-
         # Add colorbars
         fig.colorbar(im1, ax=axs[i//2, 0], fraction=0.046, pad=0.04)
         fig.colorbar(im2, ax=axs[i//2, 1], fraction=0.046, pad=0.04)
     plt.tight_layout()
-    #plt.show()
     return None
 
 
@@ -445,77 +664,163 @@ def collect_params(best_params_dict, num_tiles, n_components, size, device):
     return dx1_params_list, dy1_params_list, sig1_params_list, q1_params_list, pa1_params_list, weight_1_params_list, dx2_params_list, dy2_params_list, sig2_params_list, q2_params_list, pa2_params_list, weight_2_params_list, offsets_dict, kernel1_dict, kernel2_dict
 
 
-def interpolate_from_tiles(original_shape, positions, **param_dict):
-    """Interpolate parameters from individual tiles to cover the full image."""
-    from scipy.interpolate import LinearNDInterpolator
-    points = np.array(positions)
-    grid_y, grid_x = np.mgrid[0:original_shape[0], 0:original_shape[1]]
-    grid_coords = np.vstack((grid_x.flatten(), grid_y.flatten())).T
-
-    results = {}
-
-    for param_name, vals_tiles in param_dict.items():
-        print(param_name)
-        print(vals_tiles)
-        if param_name in ('s1', 'o1'):
-            num_values = len(vals_tiles)
-        else:
-            num_values = len(vals_tiles[0])
-        param_results = []
-
-        for i in range(num_values):
-            if param_name in ('s1', 'o1'):
-                values = vals[i]
-            else:
-                values = np.array([
-                    vals[i].cpu().numpy() if isinstance(vals[i], torch.Tensor) else vals[i]
-                    for vals in vals_tiles
-                ])
-            interpolator = LinearNDInterpolator(points, values)
-            interpolated = interpolator(grid_coords).reshape(original_shape)
-            if any(isinstance(vals[0], torch.Tensor) for vals in vals_tiles):
-                interpolated = torch.tensor(interpolated, dtype=torch.float32)
-            param_results.append(interpolated)
-
-        results[param_name] = param_results
-
-    return results
-
-
-
-def create_kernel_mosaic(image_data, interpolated_list, cen, kernel_num, device):
+def extract_values_at_position(interpolated_list: dict, key: str, i: torch.Tensor, j: torch.Tensor):
     """
-    Function to create mosaic image of kernels across the field
+    Extract values from a list of 2D tensors at specified (i, j) positions.
+
+    This function retrieves values at corresponding positions (i, j) from each
+    tensor in `interpolated_list[key]`. If the lengths of `i` and `j` differ,
+    the shorter tensor is padded by repeating its last value to match the longer one.
+    Indices are clamped to ensure they fall within valid bounds of the tensor shape.
 
     Parameters
     ----------
-    image_data: torch.Tensor
-        Image tensor
-    interpolated_list: dictionary
-        Interpolated value dictionary
-    cen: int
-        Center of the kernel
-    device: str
-        Device to use (cuda or cpu)
+    interpolated_list : dict
+        A dictionary where `key` maps to a list of 2D PyTorch tensors of the same shape.
+    key : str
+        The key to access the list of tensors from `interpolated_list`.
+    i : torch.Tensor
+        A 1D tensor containing row indices.
+    j : torch.Tensor
+        A 1D tensor containing column indices.
 
+    Returns
+    -------
+    List[torch.Tensor]
+        A list containing values extracted at (i[k], j[k]) from each tensor in `interpolated_list[key]`.
+        The result is a list of scalars, one from each tensor in the list.
     """
-    # Create a figure with a specific size in pixels
-    fig, ax = plt.subplots(figsize=(10, 10), dpi=300)
-    ax.set_xlim(0, 4000)
-    ax.set_ylim(0, 6000)
-    # Function to place an image at specific coordinates
-    def add_image(img_array, x, y, zoom=1):
-        im = OffsetImage(img_array, zoom=zoom, cmap=cmc.lipari)
-        ab = AnnotationBbox(im, (x, y), frameon=False, pad=0, xycoords='data')
-        ax.add_artist(ab)
-    for i in np.linspace(500, 3500, 5):
-        for j in np.linspace(500, 5500, 5):
-            i = int(i)
-            j = int(j)
-            test_kernel, _ = extract_kernel_and_convolution(image_data, interpolated_list, (j, i), cen, kernel_num, device=device)
-            img_array = resize_image_array(test_kernel.cpu().numpy(), 80, 80)
-            add_image(img_array, j, i)
+    len_i, len_j = i.size(0), j.size(0)
 
-    plt.show()
+    if len_i > len_j:
+        j = torch.cat([j, j[-1].expand(len_i - len_j)])
+    elif len_j > len_i:
+        i = torch.cat([i, i[-1].expand(len_j - len_i)])
+
+    max_i = interpolated_list[key][0].size(0) - 1
+    max_j = interpolated_list[key][0].size(1) - 1
+    i = torch.clamp(i, 0, max_i)
+    j = torch.clamp(j, 0, max_j)
+
+    # Extract values
+    return [tensor[i, j] for tensor in interpolated_list[key]]
+
+def extract_kernels(interpolated_list: dict, cen: int, i: torch.Tensor, j: torch.Tensor, device: str = 'cpu'):
+    """
+    Extract a batch of multimodal Gaussian kernels from interpolated parameter maps.
+
+    This function generates two sets of multimodal 2D Gaussian kernels (components 1 and 2)
+    by extracting spatially-varying parameters at positions (i, j) from `interpolated_list`,
+    and then using a vectorized Gaussian generator. The resulting kernel tensors are stacked
+    along a new dimension.
+
+    Parameters
+    ----------
+    interpolated_list : dict
+        Dictionary of spatially interpolated parameter maps. Keys should include:
+        'dx1', 'dy1', 'sig1', 'q1', 'pa1', 'weight1',
+        'dx2', 'dy2', 'sig2', 'q2', 'pa2', 'weight2'.
+    cen : int or tuple
+        Center position of the Gaussian kernel(s), typically an integer or 2D coordinate.
+    i : torch.Tensor
+        1D tensor of row indices (x positions) for parameter extraction.
+    j : torch.Tensor
+        1D tensor of column indices (y positions) for parameter extraction.
+
+    Returns
+    -------
+    torch.Tensor
+        A tensor of shape (2, batch_size, kernel_size, kernel_size), where the first
+        dimension indexes the Gaussian components (e.g., component 1 and 2).
+    """
+    kernel1 = twodgauss_multimodal_vectorized(
+        extract_values_at_position(interpolated_list, 'dx1', i, j),
+        extract_values_at_position(interpolated_list, 'dy1', i, j),
+        extract_values_at_position(interpolated_list, 'sig1', i, j),
+        extract_values_at_position(interpolated_list, 'q1', i, j),
+        extract_values_at_position(interpolated_list, 'pa1', i, j),
+        extract_values_at_position(interpolated_list, 'weight1', i, j),
+        cen=cen, device=device
+    )
+    kernel2 = twodgauss_multimodal_vectorized(
+        extract_values_at_position(interpolated_list, 'dx2', i, j),
+        extract_values_at_position(interpolated_list, 'dy2', i, j),
+        extract_values_at_position(interpolated_list, 'sig2', i, j),
+        extract_values_at_position(interpolated_list, 'q2', i, j),
+        extract_values_at_position(interpolated_list, 'pa2', i, j),
+        extract_values_at_position(interpolated_list, 'weight2', i, j),
+        cen=cen, device=device
+    )
+
+    return torch.stack((kernel1, kernel2), dim=0)
+
+def extract_region(image, i_batch, j_batch, cen):
+    """
+    Extract regions in batch
+    Args:
+        image: Image for extraction with appropriate padding
+        i_batch: batch of x coordinates
+        j_batch: batch of y coordinates
+        cen: center of the convolutional kernel
+
+    Returns:
+    batches of regions
+    """
+    region_indices = torch.arange(-cen, cen + 1)
+    len_i = i_batch.shape[0]
+    len_j = j_batch.shape[0]
+
+    if len_i > len_j:
+        j_batch = torch.cat([j_batch, j_batch[-1].expand(len_i - len_j)])
+    elif len_j > len_i:
+        i_batch = torch.cat([i_batch, i_batch[-1].expand(len_j - len_i)])
+     # Create a grid of indices for the regions
+    i_grid, j_grid = torch.meshgrid(i_batch, j_batch, indexing='ij')
+    # Create offsets for the region indices
+    i_offsets = region_indices[None, None, :, None]  # Shape: (1, 1, 2*cen+1, 1)
+    j_offsets = region_indices[None, None, None, :]  # Shape: (1, 1, 1, 2*cen+1)
+    # Create the full grid of indices
+    i_indices = i_grid[:, :, None, None] + i_offsets  # Shape: (N*N, 2*cen+1, 1)
+    j_indices = j_grid[:, :, None, None] + j_offsets  # Shape: (N*N, 1, 2*cen+1)
+    return image[i_indices, j_indices]
 
 
+def apply_convolution_batch(kernels, regions):
+    """
+    Apply batched convolution with local normalization to match non-batched behavior.
+
+    Args:
+        kernels: (H, W, K, K) tensor
+        regions: (H, W, K, K) tensor
+
+    Returns:
+        convolution: (H, W) tensor, normalized per pixel
+    """
+    # Compute raw convolution result
+    conv = torch.einsum('ijkl,ijkl->ij', kernels, regions)
+
+    # Compute kernel weights to normalize locally
+    weights = kernels.sum(dim=(-2, -1))  # (H, W)
+
+    # Normalize the result
+    normalized_conv = conv / torch.clamp(weights, min=1e-6)
+
+    return normalized_conv
+
+def apply_convolution(image_clean_torch, interpolated_list, size, batch_size=128, device='cpu'):
+    image_clean_padded = F.pad(image_clean_torch, pad=(size, size, size, size), mode='constant', value=0)
+    H, W = image_clean_torch.shape
+    result_image = torch.zeros_like(torch.tensor(image_clean_torch))  # Initialize convolution result
+    print(image_clean_padded.shape)
+    print(result_image.shape)
+    for i in tqdm(range(0, H, batch_size)):  # Step through height
+        i_end = min(i + batch_size, H)
+        i_batch = torch.arange(i, i_end)  # Create batch of the correct size
+        for j in range(0, W, batch_size):  # Step through width
+            j_end = min(j + batch_size, W)
+            j_batch = torch.arange(j, j_end)  # Create batch of the correct size
+            kernel_results = extract_kernels(interpolated_list, size, i_batch, j_batch, device=device)  # Extract kernels
+            regions = extract_region(image_clean_padded, i_batch, j_batch, size)  # Extract region
+            convolution = apply_convolution_batch(kernel_results[0], regions)  # Apply  convolution
+            result_image[i:i_end, j:j_end] = convolution[:len(i_batch), :len(j_batch)]
+    return result_image

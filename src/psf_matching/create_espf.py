@@ -480,7 +480,8 @@ def plot_psf(image_data, epsf, save_path=None):
 
     if save_path:
         plt.savefig(save_path)
-    plt.show()
+    else:
+        plt.show()
 
 def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20):
     """

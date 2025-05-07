@@ -136,6 +136,7 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
             size_penalty_loss=size_scale * size_penalty_loss,
             total_loss=total_loss,
             regularization=torch.tensor(0.0),
+            smoothness_penalty_loss=torch.tensor(0.0)
         )
 
     return total_loss

@@ -289,12 +289,12 @@ def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, 
     g = torch.exp(-0.5 * z)
 
     # Normalize
-    g = g / g.sum(dim=(-2, -1), keepdim=True)  # Normalize over the kernel dimensions
+    # g = g / g.sum(dim=(-2, -1), keepdim=True)  # Normalize over the kernel dimensions
 
     return g  # Shape: (H, W, K, K)
 
 
-def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, batch_size, device='cpu'):
+def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, device='cpu'):
     """
     Create a batch of multimodal 2D Gaussian PSFs using multiple elliptical components.
 
@@ -317,8 +317,6 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
         List of weights for each component. Will be normalized to sum to one.
     cen : int
         Half the size of the output PSF kernel. Final shape will be (batch_size, 2*cen+1, 2*cen+1).
-    batch_size : int
-        Number of PSFs to generate in parallel.
     device : str or torch.device, optional
         Device to run computations on (e.g., 'cpu' or 'cuda').
 
@@ -327,15 +325,16 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
     multimodal_gaussian : torch.Tensor
         A tensor of shape (batch_size, 2*cen+1, 2*cen+1) representing the normalized multimodal PSFs.
     """
-    # Ensure all lists have the same length
     n_components = len(dx_list)
     normalized_weights = torch.cat(weight_list) / torch.sum(torch.cat(weight_list))
     # We'll get the shape from the first component
-    first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, batch_size, device)
+    first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen,
+                                           device)
     multimodal_gaussian = torch.zeros_like(first_component)
     # Add each component weighted by its normalized weight
     for i in range(n_components):
-        component = twodgauss_vectorized(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, batch_size, device)
+        component = twodgauss_vectorized(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen,
+                                         device)
         multimodal_gaussian += normalized_weights[i] * component
     return multimodal_gaussian
 
@@ -515,6 +514,7 @@ def loss_fn(params: list, observed_data: torch.tensor, cen: int, n_components: i
     #obs = torch.tensor(observed_data.astype(np.float32))
     loss = torch.mean((model - observed_data) ** 2)
     return loss.item()
+
 def get_bounds(n_components: int) -> list:
 
     """
