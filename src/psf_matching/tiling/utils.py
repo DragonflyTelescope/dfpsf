@@ -30,7 +30,7 @@ KERNEL_SIZE = 3
 setup_logger("log.log")
 logger = logging.getLogger(__name__)
 
-def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
+def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
     """
     Create cutouts from a FITS image at specific positions or in a grid pattern with a buffer zone around the edges.
 
@@ -42,6 +42,8 @@ def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), posi
         Header of the FITS file
     output_prefix : str
         Prefix for output files (will be saved as {output_prefix}_tile_{idx}.fits)
+    save_intermediate : bool, optional
+        Boolean to determine whether or not to save intermediate files. Defaults to True.
     tile_size : tuple of int
         Size of each tile in pixels (width, height)
     positions : list of tuples or None
@@ -93,15 +95,16 @@ def create_image_tiles(data, header, output_prefix, tile_size=(1000, 1000), posi
                           size=(tile_size[0] + 2 * buffer_size, tile_size[1] + 2 * buffer_size),
                           wcs=wcs, mode='partial')
         cutouts.append(cutout)
-        # Create a new FITS HDU with the cutout data
-        new_hdu = fits.PrimaryHDU(cutout.data)
-        # Update the header with WCS info if available
-        if wcs is not None and cutout.wcs is not None:
-            new_hdu.header.update(cutout.wcs.to_header())
-        # Save the cutout
-        new_hdul = fits.HDUList([new_hdu])
-        output_file = f"tiles/{output_prefix}_tile_{idx}.fits"
-        new_hdul.writeto(output_file, overwrite=True)
+        if save_intermediate:
+            # Create a new FITS HDU with the cutout data
+            new_hdu = fits.PrimaryHDU(cutout.data)
+            # Update the header with WCS info if available
+            if wcs is not None and cutout.wcs is not None:
+                new_hdu.header.update(cutout.wcs.to_header())
+            # Save the cutout
+            new_hdul = fits.HDUList([new_hdu])
+            output_file = f"tiles/{output_prefix}_tile_{idx}.fits"
+            new_hdul.writeto(output_file, overwrite=True)
 
     return cutouts, positions
 

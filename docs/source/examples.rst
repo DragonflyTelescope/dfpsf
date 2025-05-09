@@ -1,8 +1,24 @@
 Examples
 ========
 
+
+Complete Examples
+-----------------
+
+.. toctree::
+   :maxdepth: 1
+   :glob:
+
+   notebooks/demo1.ipynb
+
+
+Examples of individual steps
+----------------------------
+
+
 ePSF Creation Examples
----------------------
+^^^^^^^^^^^^^^^^^^^^^^
+These examples demonstrate how we create ePSFs for a number of toy problems.
 
 .. toctree::
    :maxdepth: 1
@@ -12,7 +28,7 @@ ePSF Creation Examples
 
 
 Double Kernel Examples
----------------------
+^^^^^^^^^^^^^^^^^^^^^^
 
 These examples demonstrate how we can use the Stochastic Gradient Langevin Dynamic method to solve 5 toy problems with and without noise.
 
@@ -56,10 +72,12 @@ The 5 toy problems are as follows:
 
 
 Single Kernel Examples
----------------------
+^^^^^^^^^^^^^^^^^^^^^^
+These examples show how we can use our SGLD optimization algorithm to solve a single kernel convolution.
 
 .. toctree::
    :maxdepth: 1
    :glob:
 
    notebooks/singleKernel/*
+
