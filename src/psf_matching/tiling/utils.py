@@ -30,7 +30,29 @@ KERNEL_SIZE = 3
 setup_logger("log.log")
 logger = logging.getLogger(__name__)
 
-def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
+
+def estimate_rotation_angle(header):
+    """
+    Estimate image rotation angle in degrees from the PC matrix in WCS.
+
+    Parameters
+    ----------
+    header : astropy.io.fits.Header
+        FITS header containing WCS with PC matrix.
+
+    Returns
+    -------
+    float
+        Rotation angle in degrees (positive = counter-clockwise).
+    """
+    w = WCS(header)
+
+    pc = w.pixel_scale_matrix  # 2x2 matrix
+    angle_rad = np.arctan2(pc[0, 1], pc[0, 0])  # atan2(PC1_2, PC1_1)
+    angle_deg = np.degrees(angle_rad)
+    return angle_deg
+
+def create_image_tiles(data, wcs, output_dir, output_prefix, save_intermediate=True, tile_size=(1000, 1000), positions=None, grid_size=(3, 3), buffer_size=250):
     """
     Create cutouts from a FITS image at specific positions or in a grid pattern with a buffer zone around the edges.
 
@@ -40,6 +62,8 @@ def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile
         Image data from the FITS file
     header : astropy.io.fits.header.Header
         Header of the FITS file
+    output_dir : str
+        Path to the output directory
     output_prefix : str
         Prefix for output files (will be saved as {output_prefix}_tile_{idx}.fits)
     save_intermediate : bool, optional
@@ -59,10 +83,10 @@ def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile
     list of Cutout2D objects, list of positions
     """
     # Get WCS if available (for proper coordinate handling)
-    try:
-        wcs = WCS(header)
-    except:
-        wcs = None
+    # try:
+    #      wcs = WCS(header)
+    # except:
+    #     wcs = None
     # Get image dimensions
     image_height, image_width = data.shape
     # If positions aren't provided, create a grid based on specified grid_size
@@ -93,7 +117,7 @@ def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile
         # Create the cutout with buffer zone
         cutout = Cutout2D(data, position=(center_x, center_y),
                           size=(tile_size[0] + 2 * buffer_size, tile_size[1] + 2 * buffer_size),
-                          wcs=wcs, mode='partial')
+                          wcs=wcs,mode='partial')
         cutouts.append(cutout)
         if save_intermediate:
             # Create a new FITS HDU with the cutout data
@@ -103,7 +127,8 @@ def create_image_tiles(data, header, output_prefix, save_intermediate=True, tile
                 new_hdu.header.update(cutout.wcs.to_header())
             # Save the cutout
             new_hdul = fits.HDUList([new_hdu])
-            output_file = f"tiles/{output_prefix}_tile_{idx}.fits"
+            os.makedirs(f"{output_dir}/tiles", exist_ok=True)
+            output_file = f"{output_dir}/tiles/{output_prefix}_tile_{idx}.fits"
             new_hdul.writeto(output_file, overwrite=True)
 
     return cutouts, positions
@@ -114,7 +139,7 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
 
     Parameters:
     -----------
-    fits_file : str
+    fits_file : str, np.ndarray
         Path to the FITS file
     tile_size : tuple of int
         Size of each tile in pixels (width, height)
@@ -125,8 +150,12 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
         Number of tiles in grid (rows, columns) if positions is None
     """
     # Open the FITS file
-    hdul = fits.open(fits_file)
-    data = hdul[0].data
+    if type(fits_file) is str:
+        hdul = fits.open(fits_file)
+        data = hdul[0].data
+        hdul.close()
+    else:
+        data = fits_file
     # Get image dimensions
     image_height, image_width = data.shape
     # If positions aren't provided, create a grid based on specified grid_size
@@ -188,7 +217,7 @@ def visualize_tiles(fits_file, tile_size=(1000, 1000), positions=None, grid_size
     else:
         plt.show()
 
-    hdul.close()
+    return None
 
 
 def create_epsf_tile(tile_ct):
@@ -504,6 +533,7 @@ def plot_pkc(psf1, psf2, kernel1, kernel2, s1, o1):
     best_fit1 = s1*convolve(psf1, kernel1) + o1
     best_fit2 = convolve(psf2, kernel2)
     fig, axs = plt.subplots(3, 2, figsize=(8,8))
+
     # Define the images and titles
     images = [
         (psf1, "PSF1"),
@@ -814,8 +844,6 @@ def apply_convolution(image_clean_torch, interpolated_list, size, batch_size=128
     image_clean_padded = F.pad(image_clean_torch, pad=(size, size, size, size), mode='constant', value=0)
     H, W = image_clean_torch.shape
     result_image = torch.zeros_like(torch.tensor(image_clean_torch))  # Initialize convolution result
-    print(image_clean_padded.shape)
-    print(result_image.shape)
     for i in tqdm(range(0, H, batch_size)):  # Step through height
         i_end = min(i + batch_size, H)
         i_batch = torch.arange(i, i_end)  # Create batch of the correct size

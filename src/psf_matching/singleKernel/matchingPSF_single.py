@@ -40,9 +40,8 @@ def size_penalty(sig_k, threshold=None, alpha=1.0):
 
 
 
-def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch.tensor(1e-3),
-                  noise_level2=torch.tensor(1e-3), device='cpu', img_variance=1, n_pixels=1,
-                  use_moffat=True, use_multimodal=False, n_components=2):
+def loss_function(psf1, psf2, cen, params, loss_tracker=None, device='cpu', img_variance=1, n_pixels=1,
+                  use_multimodal=False, n_components=2):
     """
     Calculate the loss function with the appropriate penalties
 
@@ -56,10 +55,6 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
         Center of distribution
     params: torch.tensor
         Parameters of the kernels
-    noise_level1: torch.tensor
-        Noise level of PSF 1
-    noise_level2: torch.tensor
-        Noise level of PSF 2
     use_multimodal: bool
         Whether to use multimodal Gaussian
     n_components: int

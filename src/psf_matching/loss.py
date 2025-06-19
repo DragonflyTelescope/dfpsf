@@ -157,24 +157,27 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
     weighted_residual = (conv1 - conv2)
     # Get all loss components
     image_match_loss = torch.sum(weighted_residual ** 2) / (n_pixels * img_variance)
-    size_scale = 1e-1
-    total_loss = image_match_loss #+ size_scale * size_penalty_loss
     smoothness_penalty = total_variation(kernel1) + total_variation(kernel2)
-    smoothness_weight = 5e-2
-
     penalty_scale = image_match_loss.detach()  # Only take scalar value, no gradient
     total_loss = image_match_loss
-    total_loss += size_penalty_loss * (0.1 * penalty_scale)
-    total_loss += smoothness_penalty * (0.2 * penalty_scale)
-    total_loss += l2_norm_penalty_loss * (0.05 * penalty_scale)
+
+    size_penalty_scale = 0.1
+    smoothness_penalty_scale = 0.2
+    l2_norm_penalty_scale = 0.05
+    # if len(loss_tracker.history['image_match_loss']) > 2:
+    #     if abs(loss_tracker.history['image_match_loss'][-1] - loss_tracker.history['image_match_loss'][-2]) < 1e-2:
+    #         size_penalty_scale = min(size_penalty_scale * 2, 5.0)  # If image match loss has converged then double size penalty scale
+    total_loss += size_penalty_loss * (size_penalty_scale * penalty_scale)
+    total_loss += smoothness_penalty * (smoothness_penalty_scale * penalty_scale)
+    total_loss += l2_norm_penalty_loss * (l2_norm_penalty_scale * penalty_scale)
     # Track losses if tracker is provided
     if loss_tracker is not None:
         loss_tracker.update(
-            image_match_loss=image_match_loss,
-            size_penalty_loss=size_scale * size_penalty_loss,
-            smoothness_penalty_loss = smoothness_weight * smoothness_penalty,
+            image_match_loss= image_match_loss,
+            size_penalty_loss= size_penalty_loss * (size_penalty_scale * penalty_scale),
+            smoothness_penalty_loss = smoothness_penalty * (smoothness_penalty_scale * penalty_scale),
             total_loss=total_loss,
-            regularization=torch.tensor(0.0, device=device),
+            regularization= l2_norm_penalty_loss * (l2_norm_penalty_scale * penalty_scale),
         )
 
     return total_loss

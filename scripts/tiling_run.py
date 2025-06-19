@@ -1,3 +1,5 @@
+# pragma: no cover
+
 import os
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
@@ -11,10 +13,12 @@ from ccdproc import cosmicray_lacosmic
 import pickle
 from psf_matching.logger import setup_logger
 import logging
+from scipy.ndimage import rotate
 
 setup_logger("log.log")
 logger = logging.getLogger(__name__)
 from psf_matching.tiling.utils import (
+    estimate_rotation_angle,
     visualize_tiles,
     create_image_tiles,
     collect_params,
@@ -99,8 +103,17 @@ def solve_psf_matching(image1_path, image2_path, output_dir='./solutions', save_
     image1_resampled = calculate_reprojection(
         image1, image2.header, shape_out=image1.data.shape, order='bilinear', device=device
     )
-    image1_clean, _ = cosmicray_lacosmic(image1_resampled, gain=0.04, readnoise=1)
-    image2_clean, _ = cosmicray_lacosmic(image2.data, gain=0.04, readnoise=1)
+
+    # Rotate images to be on a simple grid. We will unrotate them after convolution.
+    image1_rotation_angle = estimate_rotation_angle(image1.header)
+    image1_rotated = rotate(image1_resampled, angle=-image1_rotation_angle, reshape=True,
+                            order=3)  # Rotate the image to "untilt" (clockwise = negative)
+    image2_rotation_angle = estimate_rotation_angle(image2.header)
+    image2_rotated = rotate(image2.data, angle=-image2_rotation_angle, reshape=True, order=3)
+
+    # Remove hot pixels
+    image1_clean, _ = cosmicray_lacosmic(image1_rotated, gain=0.04, readnoise=1)
+    image2_clean, _ = cosmicray_lacosmic(image2_rotated, gain=0.04, readnoise=1)
 
     # Define tiling parameters
     grid_size = (grid_size_x, grid_size_y)
@@ -115,6 +128,7 @@ def solve_psf_matching(image1_path, image2_path, output_dir='./solutions', save_
     cutouts, positions = create_image_tiles(
         image1_clean,
         image2.header,
+        output_dir=output_dir,
         output_prefix="image1",
         tile_size=tile_size,
         positions=None,
@@ -125,6 +139,7 @@ def solve_psf_matching(image1_path, image2_path, output_dir='./solutions', save_
     cutouts2, _ = create_image_tiles(
         image2_clean,
         image2.header,
+        output_dir=output_dir,
         output_prefix="image2",
         tile_size=tile_size,
         positions=positions,
@@ -151,7 +166,6 @@ def solve_psf_matching(image1_path, image2_path, output_dir='./solutions', save_
     psf_pairs = [(i, psf1_list[i], psf2_list[i]) for i in range(num_tiles)]
 
     # Choose processing method:
-    # 1. Multiprocessing (faster but could cause issues)
     results = run_multiprocessing(psf_pairs, max_workers=num_workers)
 
     logger.info("#--- Collecting Parameters ---#")
@@ -213,6 +227,9 @@ def solve_psf_matching(image1_path, image2_path, output_dir='./solutions', save_
     logger.info("#--- Running Convolution ---#")
     image1_convolved = apply_convolution(image1_clean, interpolated_list, size=kernel_size, batch_size=128)
     image2_convolved = apply_convolution(image2_clean, interpolated_list, size=kernel_size, batch_size=128)
+    # Rotate back to original orientation
+    image1_convolved = rotate(image1_convolved, angle=image1_rotation_angle, reshape=True, order=3)
+    image2_convolved = rotate(image2_convolved, angle=image2_rotation_angle, reshape=True, order=3)
 
     fits.writeto(f'{output_dir}/{image1_name}-convolved.fits', image1_convolved.cpu().numpy(), overwrite=True)
     fits.writeto(f'{output_dir}/{image2_name}-convolved.fits', image2_convolved.cpu().numpy(), overwrite=True)

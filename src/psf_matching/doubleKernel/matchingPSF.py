@@ -4,7 +4,7 @@ import numpy as np
 import random
 from psf_matching.lossTracker import LossTracker
 from psf_matching.utils import get_device, twodgauss, twodgauss_np, convolve, fit_gaussian_to_psf, \
-    fit_multimodal_gaussian_to_psf, twodgauss_multimodal
+    fit_multimodal_gaussian_to_psf, twodgauss_multimodal, torch_simple_fit_gaussian
 from psf_matching.loss import loss_function
 import logging
 logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ class LangevinOptimizer:
 
     """
 
-    def __init__(self, img1, img2, im1_noise, im2_noise, cen, n_steps=10000, step_size=2e-3, temperature=1e-2,
+    def __init__(self, img1, img2, cen, n_steps=10000, step_size=2e-3, temperature=1e-2,
                  noise_scale=1e-2, verbose=True, use_multimodal=True, n_components=2, device='cpu'):
         """
         Initialize the optimizer
@@ -28,10 +28,6 @@ class LangevinOptimizer:
             Image or initial psf
         img2: torch.tensor
             Image or initial psf
-        im1_noise: float
-            Noise level of PSF 1
-        im2_noise: float
-            Noise level of PSF 2
         cen: int
             Center of Gaussian distribution
         n_steps: int
@@ -47,8 +43,6 @@ class LangevinOptimizer:
         """
         self.img1 = img1.to(device)
         self.img2 = img2.to(device)
-        self.img1_noise = torch.tensor(im1_noise, device=device)
-        self.img2_noise = torch.tensor(im2_noise, device=device)
         self.cen = cen
         self.device = device
         self.n_steps = n_steps
@@ -62,9 +56,9 @@ class LangevinOptimizer:
         self.smoothing_factor = 0.9
         self.G_alpha = 0.9
         self.verbose = verbose
-        self.tracker = None  # LossTracker(loss_path="./runs")
-        #if not os.path.isdir("./runs"):
-        #    os.mkdir("./runs")
+        self.tracker = LossTracker(loss_path="./runs")
+        if not os.path.isdir("./runs"):
+            os.mkdir("./runs")
 
         self.use_multimodal = use_multimodal
         self.n_components = n_components
@@ -82,7 +76,7 @@ class LangevinOptimizer:
                 self.bounds.update({
                     f'dx1_{i}': (-2.5, 2.5),
                     f'dy1_{i}': (-2.5, 2.5),
-                    f'sig_k1_{i}': (0.1, 2.0),
+                    f'sig_k1_{i}': (0.01, 2.0),
                     f'q1_{i}': (0.3, 1.2),
                     f'pa_k1_{i}': (0.0, 360.0),
                     f'weight1_{i}': (0.01, 1.0),
@@ -93,7 +87,7 @@ class LangevinOptimizer:
                 self.bounds.update({
                     f'dx2_{i}': (-2.5, 2.5),
                     f'dy2_{i}': (-2.5, 2.5),
-                    f'sig_k2_{i}': (0.1, 2.0),
+                    f'sig_k2_{i}': (0.01, 2.0),
                     f'q2_{i}': (0.3, 1.2),
                     f'pa_k2_{i}': (0.0, 360.0),
                     f'weight2_{i}': (0.01, 1.0),
@@ -105,11 +99,11 @@ class LangevinOptimizer:
                 'dx1': (-2.5, 2.5),
                 'dy1': (-2.5, 2.5),
                 # Kernel 1
-                'sig_k1': (0.1, 2.0),
+                'sig_k1': (0.01, 2.0),
                 'q1': (0.3, 1.2),
                 'pa_k1': (0.0, 360.0),
                 # Kernel 2
-                'sig_k2': (0.1, 2.0),
+                'sig_k2': (0.01, 2.0),
                 'q2': (0.3, 1.2),
                 'pa_k2': (0.0, 360.0)
             }
@@ -165,10 +159,9 @@ class LangevinOptimizer:
 
         else:  # Normal single 2dgaussian
             # Fit Gaussian to PSF2 for kernel1
-            _, _, sig1, q1, pa1 = fit_gaussian_to_psf(self.img2, self.cen, self.device)
-
+            _, _, sig1, q1, pa1 = torch_simple_fit_gaussian(self.img2, self.cen)
             # Fit Gaussian to PSF1 for kernel2
-            _, _, sig2, q2, pa2 = fit_gaussian_to_psf(self.img1, self.cen, self.device)
+            _, _, sig2, q2, pa2 = torch_simple_fit_gaussian(self.img1, self.cen)
             params = torch.tensor([
                 1, 0,  # s1, o1
                 0, 0,  # dx, dy
@@ -179,7 +172,7 @@ class LangevinOptimizer:
             # update bounds based off sigma values
             self.bounds['sig_k1'] = (self.bounds['sig_k1'][0], sig1)
             self.bounds['sig_k2'] = (self.bounds['sig_k2'][0], sig2)
-
+        print(f'Initial parameters: \n {params}')
         return params
 
     def apply_bounds(self, params):
@@ -331,7 +324,6 @@ class LangevinOptimizer:
                 psf1=self.img1, psf2=self.img2, cen=self.cen,
                 params=constrained_params,
                 loss_tracker=self.tracker,
-                noise_level1=self.img1_noise, noise_level2=self.img2_noise,
                 device=self.device,
                 img_variance=self.img_variance, n_pixels=self.n_pixels,
                 use_multimodal=self.use_multimodal,
@@ -397,12 +389,12 @@ class LangevinOptimizer:
                 logger.info(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
                 print(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
         # After optimization, save the results
-        # self.tracker.save_to_csv(f'{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv')
-        # self.tracker.plot_losses(save_path=f'{self.tracker.loss_path}/loss_evolution.png')
+        self.tracker.save_to_csv(f'{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv')
+        self.tracker.plot_losses(save_path=f'{self.tracker.loss_path}/loss_evolution.png')
         return best_params, best_loss
 
 
-def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000,
+def optimize_psf_langevin(img1, img2, cen=None, n_steps=1000,
                           use_multimodal=False, n_components=2, device='cpu', verbose=True, seed=None):
     """
     Wrapper function for easy use of Langevin optimization
@@ -413,10 +405,6 @@ def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None
         The source image to be convolved.
     img2 : torch.Tensor
         The target image to match after convolution.
-    img1_noise : float, optional
-        Estimated noise level in `img1` for loss regularization (default: 1e-8).
-    img2_noise : float, optional
-        Estimated noise level in `img2` for loss regularization (default: 1e-8).
     cen : int, optional
         Center index of the kernel grid. If None, it is inferred from the input image shapes.
     n_steps : int, optional
@@ -450,7 +438,7 @@ def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None
         random.seed(seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-    optimizer = LangevinOptimizer(img1, img2, img1_noise, img2_noise, cen, n_steps,
+    optimizer = LangevinOptimizer(img1, img2, cen, n_steps,
                                   use_multimodal=use_multimodal,
                                   n_components=n_components,
                                   device=device, verbose=verbose
@@ -474,7 +462,7 @@ def main():
     noise2 = noise_level * torch.randn_like(psf2)
     psf2 = psf2 + noise2
 
-    best_params = optimize_psf_langevin(psf1, psf2, img1_noise=noise_level, img2_noise=noise_level, n_steps=1000,
+    best_params = optimize_psf_langevin(psf1, psf2, n_steps=1000,
                                         device=device)
     return best_params
 

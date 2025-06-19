@@ -289,7 +289,7 @@ def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, 
     g = torch.exp(-0.5 * z)
 
     # Normalize
-    # g = g / g.sum(dim=(-2, -1), keepdim=True)  # Normalize over the kernel dimensions
+    g = g / g.sum(dim=(-2, -1), keepdim=True)  # Normalize over the kernel dimensions
 
     return g  # Shape: (H, W, K, K)
 
@@ -693,7 +693,7 @@ def torch_simple_fit_gaussian(kernel: torch.tensor, cen:str=None, max_iter:int=1
     return [
         dx.item(),
         dy.item(),
-        sig.item(),
+        sig.item()/10,
         q.item(),
         pa.item()
     ]
