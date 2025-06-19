@@ -53,7 +53,8 @@ You can find a demo of this functionality in `demo.demo`.
 - In case the user is interested in solving the classical single PSF convolution problem, we provide the required functionality in `psf_matching.singleKernel`. The function can be called with the following:
 
 ```python 
-from psf_matching.singleKernel.matchingPSF import optimize_psf_langevin
-best_params,_  = optimize_psf_langevin(source_psf, target_psf, cen=source_psf.shape[1]/2, n_steps=2000, device='cuda')
+from psf_matching.singleKernel.matchingPSF_single import optimize_psf_langevin
+
+best_params, _ = optimize_psf_langevin(source_psf, target_psf, cen=source_psf.shape[1] / 2, n_steps=2000, device='cuda')
 ```
 

@@ -53,6 +53,8 @@ class LossTracker:
                  label='Size Penalty Loss', color='red')
         ax2.plot(self.history['iteration'], self.history['smoothness_penalty_loss'],
                  label='Smoothness Penalty Loss', color='green')
+        ax2.plot(self.history['iteration'], self.history['regularization_loss'],
+                 label=r'$L^2$ Penalty Loss', color='orange')
         ax2.set_xlabel('Iteration')
         ax2.set_ylabel('Component Losses')
         ax2.legend()
