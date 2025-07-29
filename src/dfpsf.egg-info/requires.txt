@@ -1,0 +1,17 @@
+numpy>=1.17.0
+astropy>=4.0
+torch>=1.9.0
+scipy>=1.15.2
+tqdm>=4.67.1
+photutils>=2.0.2
+matplotlib>=3.10.1
+astroscrappy>=1.2.0
+
+[docs]
+sphinx>=5.0.0
+sphinx-rtd-theme>=1.0.0
+sphinx-autoapi>=2.0.0
+nbsphinx>=0.8.9
+ipykernel>=6.0.0
+matplotlib>=3.4.0
+sphinx-copybutton==0.5.2
