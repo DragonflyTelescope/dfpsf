@@ -111,24 +111,16 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, noise_level1=torch
         # Extract the basic parameters (scale and offset)
         s1, o1 = params[0], params[1]
 
-        # Extract parameters for kernel 1 (multimodal)
-        k1_params = params[2:2 + param_offset]
-        dx1_list = [k1_params[i * 5] for i in range(n_components)]
-        dy1_list = [k1_params[i * 5 + 1] for i in range(n_components)]
-        sig1_list = [k1_params[i * 5 + 2] for i in range(n_components)]
-        q1_list = [k1_params[i * 5 + 3] for i in range(n_components)]
-        pa1_list = [k1_params[i * 5 + 4] for i in range(n_components)]
-        weight1_list = params[2 + param_offset:2 + param_offset + n_components]
+        # Kernel 1
+        k1_params = params[2 : 2 + param_offset].view(n_components, 5)
+        dx1_list, dy1_list, sig1_list, q1_list, pa1_list = k1_params.T
+        weight1_list = params[2 + param_offset : 2 + param_offset + n_components]
 
-        # Extract parameters for kernel 2 (multimodal)
-        k2_params = params[2 + param_offset + n_components:2 + 2 * param_offset + n_components]
-        dx2_list = [k2_params[i * 5] for i in range(n_components)]
-        dy2_list = [k2_params[i * 5 + 1] for i in range(n_components)]
-        sig2_list = [k2_params[i * 5 + 2] for i in range(n_components)]
-        q2_list = [k2_params[i * 5 + 3] for i in range(n_components)]
-        pa2_list = [k2_params[i * 5 + 4] for i in range(n_components)]
-        weight2_list = params[2 + 2 * param_offset + n_components:2 + 2 * param_offset + 2 * n_components]
-
+        # Kernel 2
+        k2_params_start = 2 + param_offset + n_components
+        k2_params = params[k2_params_start : k2_params_start + param_offset].view(n_components, 5)
+        dx2_list, dy2_list, sig2_list, q2_list, pa2_list = k2_params.T
+        weight2_list = params[k2_params_start + param_offset : k2_params_start + param_offset + n_components]
         # Create multimodal Gaussian kernels
         kernel1 = twodgauss_multimodal(dx1_list, dy1_list, sig1_list, q1_list, pa1_list,
                                        weight1_list, cen, device=device)

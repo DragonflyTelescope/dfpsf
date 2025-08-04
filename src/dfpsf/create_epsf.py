@@ -305,7 +305,6 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     clean_sources = remove_close_sources(good_sources, min_separation=1.*fwhm)
     # Remove outliers
     clean_sources = clean_morphology_params(clean_sources, sigma=3.0)
-    print(clean_sources)
     # Sort by brightness and take the n_stars brightest
     clean_sources.sort('peak', reverse=True)
     bright_sources = clean_sources[:min(10, len(clean_sources))]
@@ -537,4 +536,3 @@ if __name__ == "__main__":
 
     # Plot the PSF model
     plot_psf(image_data, epsf, save_path="psf_model.png")
-

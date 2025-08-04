@@ -3,7 +3,7 @@ import torch
 import torch.nn.functional as F
 from torch.fft import fft2, ifft2, fftshift, ifftshift
 from scipy.optimize import differential_evolution
-
+from typing import Tuple
 
 __all__ = ["convolve",
            "fit_gaussian_to_psf",
@@ -35,8 +35,8 @@ def get_device():
         print("Falling back to CPU.")
         return torch.device("cpu")
 
-
-def convolve(image, kernel):
+@torch.jit.script
+def convolve(image:torch.Tensor, kernel:torch.Tensor) -> torch.Tensor:
     """
     Optimized 2D convolution that preserves flux and includes basic background subtraction
 
@@ -127,7 +127,8 @@ def fit_gaussian_to_psf(psf, cen, device):
     return dx, dy, sig, q, pa
 
 
-def twodgauss_grid(cen, device='cpu'):
+@torch.jit.script
+def twodgauss_grid(cen:float, device:str='cpu') -> Tuple[torch.Tensor, torch.Tensor]:
     """
     Create a grid for Gaussian computation.
 
@@ -148,8 +149,8 @@ def twodgauss_grid(cen, device='cpu'):
     return x, y
 
 
-
-def twodgauss(dx, dy, sig, q, pa, cen, device):
+@torch.jit.script
+def twodgauss(dx:torch.Tensor, dy:torch.Tensor, sig:torch.Tensor, q:torch.Tensor, pa:torch.Tensor, cen:float, device:str) -> torch.Tensor:
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
 
@@ -395,8 +396,10 @@ def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int
 
     return g
 
-
-def twodgauss_multimodal(dx_list: list, dy_list: list, sig_list: list, q_list: list, pa_list: list, weight_list: list, cen: int, device:str='cpu'):
+@torch.jit.script
+def twodgauss_multimodal(dx_list: torch.Tensor, dy_list: torch.Tensor, sig_list: torch.Tensor,
+                        q_list: torch.Tensor, pa_list: torch.Tensor, weight_list: torch.Tensor,
+                        cen: float, device:str='cpu'):
     """
     Helper function to create a multimodal Gaussian PSF from individual component parameters.
 
@@ -424,9 +427,9 @@ def twodgauss_multimodal(dx_list: list, dy_list: list, sig_list: list, q_list: l
     multimodal_gaussian : torch.Tensor
         2D tensor representing the multimodal Gaussian PSF.
     """
-    # Import inside function to avoid circular imports
-    from dfpsf.utils import twodgauss
-    import torch
+    # # Import inside function to avoid circular imports
+    # from dfpsf.utils import twodgauss
+    # import torch
 
     # # Handle single component case
     # if not isinstance(dx_list, (list, tuple)):
@@ -434,8 +437,8 @@ def twodgauss_multimodal(dx_list: list, dy_list: list, sig_list: list, q_list: l
 
     # Ensure all lists have the same length
     n_components = len(dx_list)
-    assert all(len(lst) == n_components for lst in [dy_list, sig_list, q_list, pa_list, weight_list]), \
-        "All parameter lists must have the same length"
+    # assert all(len(lst) == n_components for lst in [dy_list, sig_list, q_list, pa_list, weight_list]), \
+    #     "All parameter lists must have the same length"
 
     # Normalize weights to sum to 1
     normalized_weights = weight_list / torch.sum(weight_list)
@@ -479,7 +482,7 @@ def unpack_params(params: list, n_components: int):
     weight_list = params[5*n_components:6*n_components]
     return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
 
-def loss_fn(params: list, observed_data: torch.tensor, cen: int, n_components: int) -> float:
+def loss_fn(params: list, observed_data: torch.Tensor, cen: int, n_components: int) -> float:
     """
     Loss function for differential evolution
 
