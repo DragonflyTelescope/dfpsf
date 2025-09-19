@@ -70,7 +70,7 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, device='cpu', img_
         param_offset = 5 * n_components  # Each component has dx, dy, sig, q, pa
 
         # Extract the basic parameters (scale and offset)
-        s1, o1 = params[0], params[1]
+        s, o = params[0], params[1]
 
         # Extract parameters for kernel 1 (multimodal)
         k1_params = params[2:2 + param_offset]
@@ -463,10 +463,9 @@ class LangevinOptimizer:
                 psf1=self.img1, psf2=self.img2, cen=self.cen,
                 params=constrained_params,
                 loss_tracker=self.tracker,
-                noise_level1=self.img1_noise, noise_level2=self.img2_noise,
+                #noise_level1=self.img1_noise, noise_level2=self.img2_noise,
                 device=self.device,
                 img_variance=self.img_variance, n_pixels=self.n_pixels,
-                use_moffat=self.use_moffat,
                 use_multimodal=self.use_multimodal,
                 n_components=self.n_components
             )
@@ -521,7 +520,7 @@ class LangevinOptimizer:
         return best_params, best_loss
 
 
-def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000, use_multimodal=False, n_components=2, device='cpu'):
+def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None, n_steps=1000, use_multimodal=False, n_components=2, device='cpu', verbose=False):
     """
     Wrapper function for easy use of Langevin optimization
 
@@ -547,8 +546,6 @@ def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None
         Device to perform computation on (e.g., 'cpu' or 'cuda') (default: 'cpu').
     verbose : bool, optional
         If True, prints progress during optimization (default: True).
-    seed : int, optional
-        Random seed for reproducibility. If None, randomness is uncontrolled (default: None).
 
     Returns
     -------
@@ -563,7 +560,7 @@ def optimize_psf_langevin(img1, img2, img1_noise=1e-8, img2_noise=1e-8, cen=None
     optimizer = LangevinOptimizer(img1.to(device), img2.to(device), img1_noise, img2_noise, cen, n_steps,
                                   use_multimodal=use_multimodal,
                                   n_components=n_components,
-                                  device=device
+                                  device=device, verbose=verbose
                                   )
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss

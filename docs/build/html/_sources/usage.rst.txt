@@ -1,0 +1,74 @@
+Usage
+=====
+
+On this page, we will demonstrate how this can be used on any image.
+For in depth examples, please go to the `examples` page where we show several in depth use cases.
+
+
+.. note::
+
+    Below you will find a minimum working example.
+
+First, we must define the PSFs. For this example, we will simply be using two simple Gaussians (note this is toy problem 3)..
+
+.. code-block:: python
+
+    from psf_matching import calculate_psf_kernels, twodgauss, twodgauss_np, convolve
+    import torch
+    from matplotlib import pyplot as plt
+
+
+.. code-block:: python
+
+    size = 7  # size of psf image == 2 * size
+    psf1_init = torch.tensor(twodgauss_np(0,0,1,1,0,cen=size), dtype=torch.float64)
+    k1 = torch.tensor(twodgauss_np(0,0,1.2,1,0,cen=size), dtype=torch.float64)
+    psf1= convolve(psf1_init, k1)
+    psf2_init = torch.tensor(twodgauss_np(0,0,1,1,0,cen=size), dtype=torch.float64)
+    k2 = torch.tensor(twodgauss_np(0,0,1,.3,30,cen=size), dtype=torch.float64)
+    psf2= convolve(psf2_init, k2)
+    fig, axs = plt.subplots(1,2)
+    axs[0].imshow(psf1, origin='lower')
+    axs[0].set_title('PSF 1')
+    axs[1].imshow(psf2, origin='lower')
+    axs[1].set_title('PSF 2')
+    plt.show()
+
+
+.. image:: ./images/test3.png
+    :alt: Description of the image
+    :width: 400px
+    :align: center
+
+
+
+Now we can compute the best matching kernels and print out the result
+
+.. code-block:: python
+
+    kernel1, kernel2, bestfit1, bestfit2 = calculate_psf_kernels(psf1, psf2, cen=size, n_steps=1000, n_components=1, device='cpu')
+
+    fig, axs = plt.subplots(3, 2, figsize=(8,8))
+    axs[0,0].imshow(psf1, origin='lower')
+    axs[0,0].set_title("PSF1")
+    axs[0,1].imshow(psf2, origin='lower')
+    axs[0,1].set_title("PSF2")
+    axs[1,0].imshow(kernel1, origin='lower')
+    axs[1,0].set_title("Kernel 1")
+    axs[1,1].imshow(kernel2, origin='lower')
+    axs[1,1].set_title("Kernel 2")
+    axs[2,0].imshow(best_fit1, origin='lower')
+    axs[2,0].set_title("Convolution 1")
+    axs[2,1].imshow(best_fit2, origin='lower')
+    axs[2,1].set_title("Convolution 2")
+    plt.tight_layout()
+    plt.show()
+
+
+.. image:: ./images/test3-result.png
+    :alt: Description of the image
+    :width: 400px
+    :align: center
+
+
+And that's it! In general, with real images, it is important to first align the images, remove any cosmic rays, and then extract the PSFs.

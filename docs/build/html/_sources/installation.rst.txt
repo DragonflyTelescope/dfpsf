@@ -1,0 +1,22 @@
+Installation
+===========
+
+The easiest way to isntall the package is to simply use `pip`:
+
+
+.. code-block:: bash
+
+    pip install df-psf
+
+If you want to have the developmental version of this code, you can download the repo, enter it, and run the following:
+
+1. Create the conda environment
+.. code-block:: bash
+
+    conda env create -f environment.yml
+
+2. Install the package
+.. code-block:: bash
+
+    pip install -e .
+

@@ -35,7 +35,7 @@ def get_device():
         print("Falling back to CPU.")
         return torch.device("cpu")
 
-@torch.jit.script
+#@torch.jit.script
 def convolve(image:torch.Tensor, kernel:torch.Tensor) -> torch.Tensor:
     """
     Optimized 2D convolution that preserves flux and includes basic background subtraction
@@ -127,7 +127,7 @@ def fit_gaussian_to_psf(psf, cen, device):
     return dx, dy, sig, q, pa
 
 
-@torch.jit.script
+#@torch.jit.script
 def twodgauss_grid(cen:float, device:str='cpu') -> Tuple[torch.Tensor, torch.Tensor]:
     """
     Create a grid for Gaussian computation.
@@ -149,7 +149,7 @@ def twodgauss_grid(cen:float, device:str='cpu') -> Tuple[torch.Tensor, torch.Ten
     return x, y
 
 
-@torch.jit.script
+#@torch.jit.script
 def twodgauss(dx:torch.Tensor, dy:torch.Tensor, sig:torch.Tensor, q:torch.Tensor, pa:torch.Tensor, cen:float, device:str) -> torch.Tensor:
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
@@ -396,7 +396,7 @@ def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int
 
     return g
 
-@torch.jit.script
+#@torch.jit.script
 def twodgauss_multimodal(dx_list: torch.Tensor, dy_list: torch.Tensor, sig_list: torch.Tensor,
                         q_list: torch.Tensor, pa_list: torch.Tensor, weight_list: torch.Tensor,
                         cen: float, device:str='cpu'):

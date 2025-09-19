@@ -1,0 +1,994 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="psf_matching.doubleKernel package" href="psf_matching.doubleKernel.html" /><link rel="prev" title="API Reference" href="api.html" />
+
+    <!-- Generated with Sphinx 8.1.3 and Furo 2024.08.06 -->
+        <title>psf_matching package - df-psf v0.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=354aac6f" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=302659d7" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc">
+<label class="overlay sidebar-overlay" for="__navigation">
+  <div class="visually-hidden">Hide navigation sidebar</div>
+</label>
+<label class="overlay toc-overlay" for="__toc">
+  <div class="visually-hidden">Hide table of contents sidebar</div>
+</label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <div class="visually-hidden">Toggle site navigation sidebar</div>
+        <i class="icon"><svg><use href="#svg-menu"></use></svg></i>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">df-psf v0.0.0 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle">
+          <div class="visually-hidden">Toggle Light / Dark / Auto color theme</div>
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <div class="visually-hidden">Toggle table of contents sidebar</div>
+        <i class="icon"><svg><use href="#svg-toc"></use></svg></i>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  
+  
+  <span class="sidebar-brand-text">df-psf v0.0.0 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="api.html">API Reference</a><input checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><div class="visually-hidden">Toggle navigation of API Reference</div><i class="icon"><svg><use href="#svg-arrow-right"></use></svg></i></label><ul class="current">
+<li class="toctree-l2 current has-children current-page"><a class="current reference internal" href="#">psf_matching package</a><input checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><div class="visually-hidden">Toggle navigation of psf_matching package</div><i class="icon"><svg><use href="#svg-arrow-right"></use></svg></i></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.doubleKernel.html">psf_matching.doubleKernel package</a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.singleKernel.html">psf_matching.singleKernel package</a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html">psf_matching.tiling package</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="examples.html">Examples</a><input class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><div class="visually-hidden">Toggle navigation of Examples</div><i class="icon"><svg><use href="#svg-arrow-right"></use></svg></i></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/demo1.html">Demo: Applying the algorithm to a cutout of real data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy1.html">Toy Problem 1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy1_noise.html">Toy Problem 1 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy2.html">Toy Problem 2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy2_noise.html">Toy Problem 2 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy3.html">Toy Problem 3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy3_noise.html">Toy Problem 3 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy4.html">Toy Problem 4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy4_noise.html">Toy Problem 4 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/ePSF-Creation/Toy_paper.html">Toy Problem 4 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy1.html">Toy Problem 1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy1_noise.html">Toy Problem 1 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy2.html">Toy Problem 2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy3.html">Toy Problem 3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy4.html">Toy Problem 4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy5.html">Toy Problem 5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy5_noise.html">Toy Problem 5 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/doubleKernel/SGLD/toy5_noise_2Gaussians.html">Toy Problem 5 with Noise Fitting 2 Gaussians</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/singleKernel/toy1.html">Toy Problem 1:</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/singleKernel/toy2.html">Toy Problem 2:</a></li>
+<li class="toctree-l2"><a class="reference internal" href="notebooks/singleKernel/toy3.html">Toy Problem 3:</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="_sources/psf_matching.rst.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div>
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle">
+              <div class="visually-hidden">Toggle Light / Dark / Auto color theme</div>
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <div class="visually-hidden">Toggle table of contents sidebar</div>
+            <i class="icon"><svg><use href="#svg-toc"></use></svg></i>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="psf-matching-package">
+<h1>psf_matching package<a class="headerlink" href="#psf-matching-package" title="Link to this heading">¶</a></h1>
+<section id="subpackages">
+<h2>Subpackages<a class="headerlink" href="#subpackages" title="Link to this heading">¶</a></h2>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="psf_matching.doubleKernel.html">psf_matching.doubleKernel package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#psf-matching-doublekernel-matchgradient-lbfgs-module">psf_matching.doubleKernel.matchGradient_LBFGS module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#module-psf_matching.doubleKernel.matchingPSF">psf_matching.doubleKernel.matchingPSF module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer.__init__"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer.__init__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer.initialize_parameters"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer.initialize_parameters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer.apply_bounds"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer.apply_bounds()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer.get_temperature"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer.get_temperature()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.LangevinOptimizer.optimize"><code class="docutils literal notranslate"><span class="pre">LangevinOptimizer.optimize()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.optimize_psf_langevin"><code class="docutils literal notranslate"><span class="pre">optimize_psf_langevin()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.doubleKernel.html#psf_matching.doubleKernel.matchingPSF.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#psf-matching-doublekernel-matching-psf-batch-module">psf_matching.doubleKernel.matching_psf_batch module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#psf-matching-doublekernel-solver-emcee-module">psf_matching.doubleKernel.solver_emcee module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.doubleKernel.html#module-psf_matching.doubleKernel">Module contents</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="psf_matching.singleKernel.html">psf_matching.singleKernel package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.singleKernel.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.singleKernel.html#psf-matching-singlekernel-matchgradient-lbfgs-module">psf_matching.singleKernel.matchGradient_LBFGS module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.singleKernel.html#psf-matching-singlekernel-matchingpsf-module">psf_matching.singleKernel.matchingPSF module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.singleKernel.html#module-psf_matching.singleKernel">Module contents</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="psf_matching.tiling.html">psf_matching.tiling package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.tiling.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.tiling.html#module-psf_matching.tiling.utils">psf_matching.tiling.utils module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.estimate_rotation_angle"><code class="docutils literal notranslate"><span class="pre">estimate_rotation_angle()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.create_image_tiles"><code class="docutils literal notranslate"><span class="pre">create_image_tiles()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.visualize_tiles"><code class="docutils literal notranslate"><span class="pre">visualize_tiles()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.create_epsf_tile"><code class="docutils literal notranslate"><span class="pre">create_epsf_tile()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.process_psf_pair"><code class="docutils literal notranslate"><span class="pre">process_psf_pair()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.set_global_seed"><code class="docutils literal notranslate"><span class="pre">set_global_seed()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.bind_worker_to_core"><code class="docutils literal notranslate"><span class="pre">bind_worker_to_core()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.interpolate_from_tiles"><code class="docutils literal notranslate"><span class="pre">interpolate_from_tiles()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.epsf_wrapper"><code class="docutils literal notranslate"><span class="pre">epsf_wrapper()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.process_all_tiles"><code class="docutils literal notranslate"><span class="pre">process_all_tiles()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.process_wrapper"><code class="docutils literal notranslate"><span class="pre">process_wrapper()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.run_multiprocessing"><code class="docutils literal notranslate"><span class="pre">run_multiprocessing()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.plot_pkc"><code class="docutils literal notranslate"><span class="pre">plot_pkc()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.reconstruct_from_tile_values"><code class="docutils literal notranslate"><span class="pre">reconstruct_from_tile_values()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.collect_params"><code class="docutils literal notranslate"><span class="pre">collect_params()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.extract_values_at_position"><code class="docutils literal notranslate"><span class="pre">extract_values_at_position()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.extract_kernels"><code class="docutils literal notranslate"><span class="pre">extract_kernels()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.extract_region"><code class="docutils literal notranslate"><span class="pre">extract_region()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.apply_convolution_batch"><code class="docutils literal notranslate"><span class="pre">apply_convolution_batch()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="psf_matching.tiling.html#psf_matching.tiling.utils.apply_convolution"><code class="docutils literal notranslate"><span class="pre">apply_convolution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="psf_matching.tiling.html#module-psf_matching.tiling">Module contents</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</section>
+<section id="submodules">
+<h2>Submodules<a class="headerlink" href="#submodules" title="Link to this heading">¶</a></h2>
+</section>
+<section id="module-psf_matching.create_espf">
+<span id="psf-matching-create-espf-module"></span><h2>psf_matching.create_espf module<a class="headerlink" href="#module-psf_matching.create_espf" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.clean_morphology_params">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">clean_morphology_params</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#clean_morphology_params"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.clean_morphology_params" title="Link to this definition">¶</a></dt>
+<dd><p>Remove outliers from morphological parameters using dynamic sigma clipping
+based on the population statistics.</p>
+<section id="parameters">
+<h3>Parameters:<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>table<span class="classifier">astropy.table.Table</span></dt><dd><p>Table containing morphological parameters</p>
+</dd>
+<dt>sigma<span class="classifier">float</span></dt><dd><p>Number of standard deviations to use for population-based clipping</p>
+</dd>
+</dl>
+</section>
+<section id="returns">
+<h3>Returns:<a class="headerlink" href="#returns" title="Link to this heading">¶</a></h3>
+<p>:
+cleaned_table : astropy.table.Table</p>
+<blockquote>
+<div><p>New table with outliers removed</p>
+</div></blockquote>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.estimate_fwhm">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">estimate_fwhm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_stars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#estimate_fwhm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.estimate_fwhm" title="Link to this definition">¶</a></dt>
+<dd><p>Estimate the typical FWHM of stars in an image</p>
+<section id="id1">
+<h3>Parameters:<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>image_data<span class="classifier">numpy.ndarray</span></dt><dd><p>The 2D image array</p>
+</dd>
+<dt>n_stars<span class="classifier">int</span></dt><dd><p>Number of brightest stars to use for estimation</p>
+</dd>
+</dl>
+</section>
+<section id="id2">
+<h3>Returns:<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
+<p>:
+float</p>
+<blockquote>
+<div><p>Median FWHM of measured stars</p>
+</div></blockquote>
+<dl class="simple">
+<dt>dict</dt><dd><p>Additional statistics about the FWHM distribution</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.find_stars">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">find_stars</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_buffer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#find_stars"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.find_stars" title="Link to this definition">¶</a></dt>
+<dd><p>Find stars in the image using DAOStarFinder with enhanced sensitivity and edge handling</p>
+<section id="id3">
+<h3>Parameters:<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>image_data<span class="classifier">numpy.ndarray</span></dt><dd><p>The 2D image array</p>
+</dd>
+<dt>fwhm<span class="classifier">float</span></dt><dd><p>Expected FWHM of the stars</p>
+</dd>
+<dt>threshold<span class="classifier">float, optional</span></dt><dd><p>Detection threshold in sigma above background. If None, calculated adaptively.</p>
+</dd>
+<dt>edge_buffer<span class="classifier">int</span></dt><dd><p>Number of pixels to exclude from the edges</p>
+</dd>
+</dl>
+</section>
+<section id="id4">
+<h3>Returns:<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<p>:
+sources : Table</p>
+<blockquote>
+<div><p>Table of detected sources</p>
+</div></blockquote>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.extract_star_psfs">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">extract_star_psfs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">25</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#extract_star_psfs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.extract_star_psfs" title="Link to this definition">¶</a></dt>
+<dd><p>Extract PSF stars from the image</p>
+<section id="id5">
+<h3>Parameters:<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>image_data<span class="classifier">numpy.ndarray</span></dt><dd><p>The 2D image array</p>
+</dd>
+<dt>sources<span class="classifier">Table</span></dt><dd><p>Table of detected sources</p>
+</dd>
+<dt>size<span class="classifier">int</span></dt><dd><p>Size of the PSF stamp in pixels</p>
+</dd>
+</dl>
+</section>
+<section id="id6">
+<h3>Returns:<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<p>:
+stars : StarCutout</p>
+<blockquote>
+<div><p>Extracted star cutouts</p>
+</div></blockquote>
+</section>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="psf_matching.create_espf.NonCenteringEPSFBuilder">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">NonCenteringEPSFBuilder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oversampling=4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">smoothing_kernel='quartic'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recentering_func=&lt;function</span> <span class="pre">centroid_com&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recentering_maxiters=20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fitter=&lt;photutils.psf.epsf.EPSFFitter</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiters=10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress_bar=True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm_radius=5.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recentering_boxsize=(5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">5)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center_accuracy=0.001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma_clip=SigmaClip(sigma=3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma_lower=3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma_upper=3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiters=10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cenfunc='median'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stdfunc='std'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grow=False)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#NonCenteringEPSFBuilder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.NonCenteringEPSFBuilder" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">EPSFBuilder</span></code></p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.build_psf_model">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">build_psf_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oversampling</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#build_psf_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.build_psf_model" title="Link to this definition">¶</a></dt>
+<dd><p>Build an effective PSF (ePSF) model from extracted stars</p>
+<section id="id7">
+<h3>Parameters:<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>stars<span class="classifier">StarCutout</span></dt><dd><p>Extracted star cutouts</p>
+</dd>
+<dt>oversampling<span class="classifier">int</span></dt><dd><p>Oversampling factor for the ePSF</p>
+</dd>
+<dt>maxiters: int</dt><dd><p>Maximum number of iterations</p>
+</dd>
+</dl>
+</section>
+<section id="id8">
+<h3>Returns:<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<p>:
+epsf : EPSFModel</p>
+<blockquote>
+<div><p>The effective PSF model</p>
+</div></blockquote>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.calculate_psf">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">calculate_psf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">psf_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">15</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_buffer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#calculate_psf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.calculate_psf" title="Link to this definition">¶</a></dt>
+<dd><p>Main function to calculate PSF from an astronomical image</p>
+<section id="id9">
+<h3>Parameters:<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>image_data<span class="classifier">np.ndarray</span></dt><dd><p>Image data as a numpy array</p>
+</dd>
+<dt>sources: pd.DataFrame</dt><dd><p>Table of detected sources (result of find_stars)</p>
+</dd>
+<dt>fwhm<span class="classifier">float</span></dt><dd><p>Expected FWHM of the stars</p>
+</dd>
+<dt>threshold<span class="classifier">float</span></dt><dd><p>Detection threshold in sigma above background</p>
+</dd>
+<dt>psf_size<span class="classifier">int</span></dt><dd><p>Size of the PSF stamp in pixels</p>
+</dd>
+<dt>maxiters: int</dt><dd><p>Maximum number of iterations</p>
+</dd>
+</dl>
+</section>
+<section id="id10">
+<h3>Returns:<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<p>:
+epsf : EPSFModel</p>
+<blockquote>
+<div><p>The effective PSF model</p>
+</div></blockquote>
+<dl class="simple">
+<dt>sources<span class="classifier">Table</span></dt><dd><p>Table of detected sources</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.plot_psf">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">plot_psf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">epsf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#plot_psf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.plot_psf" title="Link to this definition">¶</a></dt>
+<dd><p>Plot the PSF model in 2D and 1D cross-sections</p>
+<section id="id11">
+<h3>Parameters:<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h3>
+<dl class="simple">
+<dt>image_data<span class="classifier">np.ndarray</span></dt><dd><p>Image data as a numpy array</p>
+</dd>
+<dt>epsf<span class="classifier">EPSFModel</span></dt><dd><p>The effective PSF model</p>
+</dd>
+<dt>save_path<span class="classifier">str, optional</span></dt><dd><p>Path to save the plot</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.create_espf.create_epsf">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.create_espf.</span></span><span class="sig-name descname"><span class="pre">create_epsf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_buffer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/create_espf.html#create_epsf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.create_espf.create_epsf" title="Link to this definition">¶</a></dt>
+<dd><p>Create an effective PSF model from an astronomical image
+:type image: 
+:param image: image in numpy array
+:type save_path: 
+:param save_path: path to save the PSF image (default None)</p>
+<p>Returns:</p>
+</dd></dl>
+
+</section>
+<section id="module-psf_matching.logger">
+<span id="psf-matching-logger-module"></span><h2>psf_matching.logger module<a class="headerlink" href="#module-psf_matching.logger" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.logger.setup_logger">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.logger.</span></span><span class="sig-name descname"><span class="pre">setup_logger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">logfile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'app.log'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/logger.html#setup_logger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.logger.setup_logger" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</section>
+<section id="module-psf_matching.loss">
+<span id="psf-matching-loss-module"></span><h2>psf_matching.loss module<a class="headerlink" href="#module-psf_matching.loss" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.loss.total_variation">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.loss.</span></span><span class="sig-name descname"><span class="pre">total_variation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kernel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/loss.html#total_variation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.loss.total_variation" title="Link to this definition">¶</a></dt>
+<dd><p>Total variation of the kernel calculation. This is a proxy for smoothness</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>kernel</strong> (<em>torch.tensor</em>) – Computed kernel</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>tv</strong> – Calculated total variation</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>torch.tensor</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.loss.l2_norm_penalty">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.loss.</span></span><span class="sig-name descname"><span class="pre">l2_norm_penalty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dx_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dy_list</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/loss.html#l2_norm_penalty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.loss.l2_norm_penalty" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate an L2 norm penalty for the dx and dy parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dx_list</strong> (<em>list</em>) – List of dx parameters for each component</p></li>
+<li><p><strong>dy_list</strong> (<em>list</em>) – List of dy parameters for each component</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>penalty</strong> – L2 norm penalty</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>float</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.loss.size_penalty">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.loss.</span></span><span class="sig-name descname"><span class="pre">size_penalty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sig_k1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sig_k2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alpha</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/loss.html#size_penalty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.loss.size_penalty" title="Link to this definition">¶</a></dt>
+<dd><p>Threshold-based penalty for sigma values with automatic threshold scaling.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sig_k1</strong> (<em>torch.tensor</em>) – Kernel size 1 (torch.tensor)</p></li>
+<li><p><strong>sig_k2</strong> (<em>torch.tensor</em>) – Kernel size 2 (torch.tensor)</p></li>
+<li><p><strong>threshold</strong> (<em>float</em>) – Size threshold for sigmas (if None, uses adaptive threshold)</p></li>
+<li><p><strong>alpha</strong> (<em>float</em>) – Controls how aggressively penalty grows (reduced from default 2.0)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>penalty</strong> – Size penalty velue</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>float</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.loss.loss_function">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.loss.</span></span><span class="sig-name descname"><span class="pre">loss_function</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">psf1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">psf2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loss_tracker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">noise_level1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">tensor(0.0010)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">noise_level2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">tensor(0.0010)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">img_variance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_pixels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_multimodal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/loss.html#loss_function"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.loss.loss_function" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate the loss function with the appropriate penalties: size penalty, smoothness penalty, and l2-norm penalty.
+The penalties are scaled dynamically to help guide the optimizer towards the best solution while prioritizing kernel smoothness and size.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>psf1</strong> (<em>torch.tensor</em>) – PSF 1</p></li>
+<li><p><strong>psf2</strong> (<em>torch.tensor</em>) – PSF 2</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Center of distribution</p></li>
+<li><p><strong>params</strong> (<em>torch.tensor</em>) – Parameters of the kernels</p></li>
+<li><p><strong>noise_level1</strong> (<em>torch.tensor</em>) – Noise level of PSF 1</p></li>
+<li><p><strong>noise_level2</strong> (<em>torch.tensor</em>) – Noise level of PSF 2</p></li>
+<li><p><strong>use_multimodal</strong> (<em>bool</em>) – Whether to use multimodal Gaussian</p></li>
+<li><p><strong>n_components</strong> (<em>int</em>) – Number of components in multimodal Gaussian</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>log_likelihood</strong> – Log likelihood function evaluation</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>float</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="module-psf_matching.lossTracker">
+<span id="psf-matching-losstracker-module"></span><h2>psf_matching.lossTracker module<a class="headerlink" href="#module-psf_matching.lossTracker" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="psf_matching.lossTracker.LossTracker">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">psf_matching.lossTracker.</span></span><span class="sig-name descname"><span class="pre">LossTracker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loss_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/lossTracker.html#LossTracker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.lossTracker.LossTracker" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="psf_matching.lossTracker.LossTracker.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loss_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/lossTracker.html#LossTracker.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.lossTracker.LossTracker.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="psf_matching.lossTracker.LossTracker.update">
+<span class="sig-name descname"><span class="pre">update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_match_loss</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size_penalty_loss</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">regularization</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">smoothness_penalty_loss</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">total_loss</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/lossTracker.html#LossTracker.update"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.lossTracker.LossTracker.update" title="Link to this definition">¶</a></dt>
+<dd><p>Update loss history with current values</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="psf_matching.lossTracker.LossTracker.save_to_csv">
+<span class="sig-name descname"><span class="pre">save_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'loss_history.csv'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/lossTracker.html#LossTracker.save_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.lossTracker.LossTracker.save_to_csv" title="Link to this definition">¶</a></dt>
+<dd><p>Save loss history to CSV file</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="psf_matching.lossTracker.LossTracker.plot_losses">
+<span class="sig-name descname"><span class="pre">plot_losses</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">save_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/lossTracker.html#LossTracker.plot_losses"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.lossTracker.LossTracker.plot_losses" title="Link to this definition">¶</a></dt>
+<dd><p>Plot all losses on the same figure with different scales</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-psf_matching.utils">
+<span id="psf-matching-utils-module"></span><h2>psf_matching.utils module<a class="headerlink" href="#module-psf_matching.utils" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.convolve">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">convolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kernel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#convolve"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.convolve" title="Link to this definition">¶</a></dt>
+<dd><p>Optimized 2D convolution that preserves flux and includes basic background subtraction</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>image</strong> (<em>torch.Tensor</em>) – Image for convolution</p></li>
+<li><p><strong>kernel</strong> (<em>torch.Tensor</em>) – Kernel for convolution</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>result</strong> – Output of convolution</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>torch.Tensor</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.fit_gaussian_to_psf">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">fit_gaussian_to_psf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">psf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#fit_gaussian_to_psf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.fit_gaussian_to_psf" title="Link to this definition">¶</a></dt>
+<dd><p>Fit a 2D Gaussian to a PSF using moment analysis with revised moment calculations</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>psf</strong> (<em>torch.tensor</em>) – PSF to be fit</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Half the size of the kernel to be calculated</p></li>
+<li><p><strong>device</strong> (<em>str</em>) – Device for fitting</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>dx, dy, sig, q, pa, weight</strong> – Fit solutions for dx, dy, sig, q, pa, and weights</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>floats</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.fit_multimodal_gaussian_to_psf">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">fit_multimodal_gaussian_to_psf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">psf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#fit_multimodal_gaussian_to_psf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.fit_multimodal_gaussian_to_psf" title="Link to this definition">¶</a></dt>
+<dd><p>Fit a multimodal Gaussian to a PSF using sklearn’s differential evolution algorithm</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>psf</strong> (<em>torch.tensor</em>) – PSF to be fit</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Half the size of the kernel to be calculated</p></li>
+<li><p><strong>n_components</strong> (<em>int</em>) – Number of components in multimodal Gaussian</p></li>
+<li><p><strong>device</strong> (<em>str</em>) – Device for fitting</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>dx_list, dy_list, sig_list, q_list, pa_list, weight_list</strong> – Fit solutions for dx, dy, sig, q, pa, and weights</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>lists</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.get_device">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">get_device</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#get_device"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.get_device" title="Link to this definition">¶</a></dt>
+<dd><p>Helper function to determine the device available to torch. This will either return the cpu or a cuda device</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.twodgauss_grid">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">twodgauss_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#twodgauss_grid"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.twodgauss_grid" title="Link to this definition">¶</a></dt>
+<dd><p>Create a grid for Gaussian computation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cen</strong> (<em>int</em>) – Half the size of the kernel</p></li>
+<li><p><strong>device</strong> (<em>str</em>) – device to use</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>x,y</strong> – x and y coordinates of the grid</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>torch.Tensor</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.twodgauss">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">twodgauss</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sig</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">q</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#twodgauss"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.twodgauss" title="Link to this definition">¶</a></dt>
+<dd><p>Creates a 2D elliptical Gaussian kernel with safe parameter constraints.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dx</strong> (<em>float</em>) – Shift in x direction</p></li>
+<li><p><strong>dy</strong> (<em>float</em>) – Shift in y direction</p></li>
+<li><p><strong>sig</strong> (<em>float</em>) – Sigma of Gaussian distribution</p></li>
+<li><p><strong>q</strong> (<em>float</em>) – Ellipticity of Gaussian distribution</p></li>
+<li><p><strong>pa</strong> (<em>float</em>) – Position angle of Gaussian distribution</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Half of the Gaussian kernel size</p></li>
+<li><p><strong>device</strong> (<em>str</em>) – Device to use</p></li>
+<li><p><strong>Returns</strong> – kernel: 2D Gaussian kernel (torch.tensor)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.twodgauss_np">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">twodgauss_np</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sig</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">q</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#twodgauss_np"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.twodgauss_np" title="Link to this definition">¶</a></dt>
+<dd><p>Create a 2D elliptical Gaussian kernel using NumPy.</p>
+<p>This function generates a normalized 2D elliptical Gaussian centered at an offset
+from the grid center. It is identical in form to the torch-based implementation
+but uses NumPy for plotting or non-torch purposes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dx</strong> (<em>float</em>) – Offset in the x-direction from the center.</p></li>
+<li><p><strong>dy</strong> (<em>float</em>) – Offset in the y-direction from the center.</p></li>
+<li><p><strong>sig</strong> (<em>float</em>) – Base standard deviation (sigma) of the Gaussian.</p></li>
+<li><p><strong>q</strong> (<em>float</em>) – Axis ratio (minor/major) of the Gaussian ellipse.</p></li>
+<li><p><strong>pa</strong> (<em>float</em>) – Position angle of the ellipse in degrees, measured counterclockwise from the x-axis.</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Half the size of the kernel. The final output will be a (2*cen + 1) x (2*cen + 1) array.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>g</strong> – A 2D NumPy array representing the normalized elliptical Gaussian kernel.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.twodgauss_multimodal">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">twodgauss_multimodal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dx_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dy_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sig_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">q_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pa_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weight_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#twodgauss_multimodal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.twodgauss_multimodal" title="Link to this definition">¶</a></dt>
+<dd><p>Helper function to create a multimodal Gaussian PSF from individual component parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dx_list</strong> (<em>list</em>) – List of x offsets for each Gaussian component.</p></li>
+<li><p><strong>dy_list</strong> (<em>list</em>) – List of y offsets for each Gaussian component.</p></li>
+<li><p><strong>sig_list</strong> (<em>list</em>) – List of sigma values for each Gaussian component.</p></li>
+<li><p><strong>q_list</strong> (<em>list</em>) – List of axis ratios (minor/major) for each component.</p></li>
+<li><p><strong>pa_list</strong> (<em>list</em>) – List of position angles (in degrees) for each component.</p></li>
+<li><p><strong>weight_list</strong> (<em>list</em>) – List of weights for each component. Will be normalized internally.</p></li>
+<li><p><strong>cen</strong> (<em>int</em><em> or </em><em>tuple</em>) – Center of the PSF grid.</p></li>
+<li><p><strong>device</strong> (<em>torch.device</em><em> or </em><em>str</em>) – Device to allocate the output tensor on (e.g., ‘cpu’ or ‘cuda’).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>multimodal_gaussian</strong> – 2D tensor representing the multimodal Gaussian PSF.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>torch.Tensor</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="psf_matching.utils.twodgauss_multimodal_vectorized">
+<span class="sig-prename descclassname"><span class="pre">psf_matching.utils.</span></span><span class="sig-name descname"><span class="pre">twodgauss_multimodal_vectorized</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dx_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dy_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sig_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">q_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pa_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weight_list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'cpu'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/psf_matching/utils.html#twodgauss_multimodal_vectorized"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#psf_matching.utils.twodgauss_multimodal_vectorized" title="Link to this definition">¶</a></dt>
+<dd><p>Create a batch of multimodal 2D Gaussian PSFs using multiple elliptical components.</p>
+<p>Each PSF is composed of several elliptical Gaussian components defined by input parameters.
+The result is a batch of multimodal PSFs computed efficiently using vectorized operations.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dx_list</strong> (<em>list</em>) – List of x-offsets (relative to center) for each Gaussian component.</p></li>
+<li><p><strong>dy_list</strong> (<em>list</em>) – List of y-offsets for each component.</p></li>
+<li><p><strong>sig_list</strong> (<em>list</em>) – List of base sigma values for each component.</p></li>
+<li><p><strong>q_list</strong> (<em>list</em>) – List of axis ratios (minor/major) for each component.</p></li>
+<li><p><strong>pa_list</strong> (<em>list</em>) – List of position angles in degrees (counterclockwise from x-axis) for each component.</p></li>
+<li><p><strong>weight_list</strong> (<em>list</em>) – List of weights for each component. Will be normalized to sum to one.</p></li>
+<li><p><strong>cen</strong> (<em>int</em>) – Half the size of the output PSF kernel. Final shape will be (batch_size, 2*cen+1, 2*cen+1).</p></li>
+<li><p><strong>device</strong> (<em>str</em><em> or </em><em>torch.device</em><em>, </em><em>optional</em>) – Device to run computations on (e.g., ‘cpu’ or ‘cuda’).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>multimodal_gaussian</strong> – A tensor of shape (batch_size, 2*cen+1, 2*cen+1) representing the normalized multimodal PSFs.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>torch.Tensor</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="module-psf_matching">
+<span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-psf_matching" title="Link to this heading">¶</a></h2>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="psf_matching.doubleKernel.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">psf_matching.doubleKernel package</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="api.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">API Reference</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025, Carter Lee Rhea
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">psf_matching package</a><ul>
+<li><a class="reference internal" href="#subpackages">Subpackages</a></li>
+<li><a class="reference internal" href="#submodules">Submodules</a></li>
+<li><a class="reference internal" href="#module-psf_matching.create_espf">psf_matching.create_espf module</a><ul>
+<li><a class="reference internal" href="#psf_matching.create_espf.clean_morphology_params"><code class="docutils literal notranslate"><span class="pre">clean_morphology_params()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.estimate_fwhm"><code class="docutils literal notranslate"><span class="pre">estimate_fwhm()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.find_stars"><code class="docutils literal notranslate"><span class="pre">find_stars()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.extract_star_psfs"><code class="docutils literal notranslate"><span class="pre">extract_star_psfs()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.NonCenteringEPSFBuilder"><code class="docutils literal notranslate"><span class="pre">NonCenteringEPSFBuilder</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.build_psf_model"><code class="docutils literal notranslate"><span class="pre">build_psf_model()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.calculate_psf"><code class="docutils literal notranslate"><span class="pre">calculate_psf()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.plot_psf"><code class="docutils literal notranslate"><span class="pre">plot_psf()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.create_espf.create_epsf"><code class="docutils literal notranslate"><span class="pre">create_epsf()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-psf_matching.logger">psf_matching.logger module</a><ul>
+<li><a class="reference internal" href="#psf_matching.logger.setup_logger"><code class="docutils literal notranslate"><span class="pre">setup_logger()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-psf_matching.loss">psf_matching.loss module</a><ul>
+<li><a class="reference internal" href="#psf_matching.loss.total_variation"><code class="docutils literal notranslate"><span class="pre">total_variation()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.loss.l2_norm_penalty"><code class="docutils literal notranslate"><span class="pre">l2_norm_penalty()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.loss.size_penalty"><code class="docutils literal notranslate"><span class="pre">size_penalty()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.loss.loss_function"><code class="docutils literal notranslate"><span class="pre">loss_function()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-psf_matching.lossTracker">psf_matching.lossTracker module</a><ul>
+<li><a class="reference internal" href="#psf_matching.lossTracker.LossTracker"><code class="docutils literal notranslate"><span class="pre">LossTracker</span></code></a><ul>
+<li><a class="reference internal" href="#psf_matching.lossTracker.LossTracker.__init__"><code class="docutils literal notranslate"><span class="pre">LossTracker.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.lossTracker.LossTracker.update"><code class="docutils literal notranslate"><span class="pre">LossTracker.update()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.lossTracker.LossTracker.save_to_csv"><code class="docutils literal notranslate"><span class="pre">LossTracker.save_to_csv()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.lossTracker.LossTracker.plot_losses"><code class="docutils literal notranslate"><span class="pre">LossTracker.plot_losses()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-psf_matching.utils">psf_matching.utils module</a><ul>
+<li><a class="reference internal" href="#psf_matching.utils.convolve"><code class="docutils literal notranslate"><span class="pre">convolve()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.fit_gaussian_to_psf"><code class="docutils literal notranslate"><span class="pre">fit_gaussian_to_psf()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.fit_multimodal_gaussian_to_psf"><code class="docutils literal notranslate"><span class="pre">fit_multimodal_gaussian_to_psf()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.get_device"><code class="docutils literal notranslate"><span class="pre">get_device()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.twodgauss_grid"><code class="docutils literal notranslate"><span class="pre">twodgauss_grid()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.twodgauss"><code class="docutils literal notranslate"><span class="pre">twodgauss()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.twodgauss_np"><code class="docutils literal notranslate"><span class="pre">twodgauss_np()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.twodgauss_multimodal"><code class="docutils literal notranslate"><span class="pre">twodgauss_multimodal()</span></code></a></li>
+<li><a class="reference internal" href="#psf_matching.utils.twodgauss_multimodal_vectorized"><code class="docutils literal notranslate"><span class="pre">twodgauss_multimodal_vectorized()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-psf_matching">Module contents</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=8b92e751"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/scripts/furo.js?v=5fa4622c"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    </body>
+</html>
