@@ -33,6 +33,10 @@ dependencies = [
   "matplotlib>=3.10.1",
   "astroscrappy>=1.2.0",
   "cmcrameri>=1.9",
+  "psutil>=5.1.0",
+  "emcee",
+  "tqdm",
+  
 ]
 
 [project.optional-dependencies]
