@@ -31,7 +31,8 @@ dependencies = [
     "tqdm>=4.67.1",
     "photutils>=2.0.2",
   "matplotlib>=3.10.1",
-  "astroscrappy>=1.2.0"
+  "astroscrappy>=1.2.0",
+  "cmcrameri>=1.9",
 ]
 
 [project.optional-dependencies]

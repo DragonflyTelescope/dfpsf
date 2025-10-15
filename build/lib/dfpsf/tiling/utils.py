@@ -5,18 +5,12 @@ import torch.nn.functional as F
 from astropy.io import fits
 from astropy.wcs import WCS
 import matplotlib.pyplot as plt
-from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 import numpy as np
-from PIL import Image
 from astropy.nddata import Cutout2D
-from ccdproc import cosmicray_lacosmic
 from psf_matching.create_espf import create_epsf
 from psf_matching.doubleKernel.matchingPSF import optimize_psf_langevin, convolve
-from joblib_progress import joblib_progress
-from joblib import Parallel, delayed
 import cmcrameri.cm as cmc
 from psf_matching.utils import twodgauss_multimodal, twodgauss_multimodal_vectorized
-from astropy.utils.exceptions import AstropyDeprecationWarning
 import warnings
 import random
 warnings.filterwarnings('ignore', module='astropy')
@@ -244,11 +238,11 @@ def create_epsf_tile(tile_ct):
     image1 = fits.open(image1_path)[0]
     image2 = fits.open(image2_path)[0]
     # Clean data
-    image1_clean, _ = cosmicray_lacosmic(image1.data, gain=0.04, readnoise=1)
-    image2_clean, _ = cosmicray_lacosmic(image2.data, gain=0.04, readnoise=1)
+    # image1_clean, _ = cosmicray_lacosmic(image1.data, gain=0.04, readnoise=1)
+    # image2_clean, _ = cosmicray_lacosmic(image2.data, gain=0.04, readnoise=1)
     try:  # Create epsfs
-        psf1, _ = create_epsf(image1_clean, maxiters=20)
-        psf2, _ = create_epsf(image2_clean, maxiters=20)
+        psf1, _ = create_epsf(image1.data, maxiters=20)
+        psf2, _ = create_epsf(image2.data, maxiters=20)
         psf1 = psf1[1:-1, 1:-1]
         psf2 = psf2[1:-1, 1:-1]
         fits.writeto(f'./tiles/epsf_tile_{tile_ct}_narrow.fits', psf1, overwrite=True)

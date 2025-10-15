@@ -92,20 +92,18 @@ def fake_fits():
     hdu.data = np.ones((50, 50))
     return [hdu]
 
-@patch("dfpsf.tiling.utils.fits.open")
-@patch("dfpsf.tiling.utils.create_epsf")
-@patch("dfpsf.tiling.utils.cosmicray_lacosmic")
 @patch("dfpsf.tiling.utils.fits.writeto")
-def test_create_epsf_tile_success(mock_write, mock_cr, mock_create, mock_open, fake_fits):
-    mock_open.return_value = fake_fits
-    mock_cr.return_value = (np.ones((50, 50)), None)
-    mock_create.return_value = (np.ones((10, 10)), None)
+@patch("dfpsf.tiling.utils.create_epsf")
+@patch("dfpsf.tiling.utils.fits.open")
+def test_create_epsf_tile_success(mock_fits_open, mock_create_epsf, mock_writeto, fake_fits):
+    mock_fits_open.return_value = fake_fits
+    mock_create_epsf.return_value = (np.ones((10, 10)), None)
+
     tile_ct, psf1, psf2 = create_epsf_tile(0)
     assert tile_ct == 0
     assert psf1.shape == (8, 8)
     assert psf2.shape == (8, 8)
-    assert mock_write.call_count == 2
-
+    assert mock_writeto.call_count == 2
 @patch("dfpsf.tiling.utils.optimize_psf_langevin")
 def test_process_psf_pair_success(mock_opt):
     psf1 = np.ones((10, 10))
