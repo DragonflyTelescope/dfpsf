@@ -1,7 +1,7 @@
 import torch
 import pytest
-from psf_matching.singleKernel.matchingPSF_single import loss_function, size_penalty
-from psf_matching.lossTracker import LossTracker
+from dfpsf.singleKernel.matchingPSF_single import loss_function, size_penalty
+from dfpsf.lossTracker import LossTracker
 
 
 def test_loss_function_basic_gaussian():

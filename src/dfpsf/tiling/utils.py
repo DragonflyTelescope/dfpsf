@@ -118,7 +118,7 @@ def create_image_tiles(data, wcs, output_dir, output_prefix, save_intermediate=T
         cutout = Cutout2D(data, position=(center_x, center_y),
                           size=(tile_size[0] + 2 * buffer_size, tile_size[1] + 2 * buffer_size),
                           wcs=wcs,mode='partial')
-        cutouts.append(cutout)
+        cutouts.append(cutout.data)
         if save_intermediate:
             # Create a new FITS HDU with the cutout data
             new_hdu = fits.PrimaryHDU(cutout.data)
@@ -353,23 +353,27 @@ def bind_worker_to_core(core_id):
 
 def interpolate_from_tiles(original_shape, positions, **param_dict):
     """
-    Interpolate parameters from individual tiles to cover the full image using LinearNDInterpolator from sklearn
+    Interpolate parameters from individual tiles to cover the full image using RBFInterpolator
+    (supports extrapolation beyond the convex hull of points).
 
     Parameters
     ----------
     original_shape : tuple
-        Shape of the original image
+        Shape of the original image (height, width)
     positions : list
-        List of positions of PSFs
+        List of (y, x) positions of PSFs
     param_dict : dict
         Dictionary of parameter lists
 
     Returns
     -------
-    results: np.array
-        Result of running LinearNDInterpolator
+    results: dict
+        Dictionary of interpolated parameters with the same keys as param_dict
     """
-    from scipy.interpolate import LinearNDInterpolator
+    import numpy as np
+    import torch
+    from scipy.interpolate import RBFInterpolator
+
     points = np.array(positions)
     grid_y, grid_x = np.mgrid[0:original_shape[0], 0:original_shape[1]]
     grid_coords = np.vstack((grid_x.flatten(), grid_y.flatten())).T
@@ -378,36 +382,43 @@ def interpolate_from_tiles(original_shape, positions, **param_dict):
 
     for param_name, vals_tiles in param_dict.items():
         if param_name in ('s1', 'o1'):
-
-            # Convert to flat float32 NumPy array
+            # Scalar values per tile
             values = np.array([
                 val.item() if isinstance(val, torch.Tensor) else val
                 for val in vals_tiles
             ], dtype=np.float32)
 
-            # Defensive check
             if values.ndim != 1:
                 raise ValueError(f"{param_name} values must be 1D. Got shape {values.shape}")
-            interpolator = LinearNDInterpolator(points, values)
+
+            # RBF interpolation (linear kernel works well for smooth extrapolation)
+            interpolator = RBFInterpolator(points, values, kernel='linear')
             interpolated = interpolator(grid_coords).reshape(original_shape)
 
             results[param_name] = torch.tensor(interpolated, dtype=torch.float32) \
                 if isinstance(vals_tiles[0], torch.Tensor) else interpolated
+
         else:
-            # Multi-component values (e.g. vector parameters per tile)
+            # Multi-component values per tile
             num_values = len(vals_tiles[0])
             param_results = []
+
             for i in range(num_values):
                 values = np.array([
                     vals[i].cpu().numpy() if isinstance(vals[i], torch.Tensor) else vals[i]
                     for vals in vals_tiles
-                ])
-                interpolator = LinearNDInterpolator(points, values)
+                ], dtype=np.float32)
+
+                interpolator = RBFInterpolator(points, values, kernel='linear')
                 interpolated = interpolator(grid_coords).reshape(original_shape)
+
                 if isinstance(vals_tiles[0][i], torch.Tensor):
                     interpolated = torch.tensor(interpolated, dtype=torch.float32)
+
                 param_results.append(interpolated)
+
             results[param_name] = param_results
+
     return results
 
 

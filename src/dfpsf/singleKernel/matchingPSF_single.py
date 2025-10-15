@@ -122,7 +122,7 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, device='cpu', img_
 
     size_scale = 2e-2
 
-    total_loss = image_match_loss + size_scale * size_penalty_loss
+    total_loss = image_match_loss# + size_scale * size_penalty_loss
 
     # Track losses if tracker is provided
     if loss_tracker is not None:
@@ -276,7 +276,7 @@ class LangevinOptimizer:
         # Fit Gaussian to PSF2 for kernel1
         k_init = deconvolve_psfs(self.img1, self.img2)
         dx, dy, sig, q, pa = torch_simple_fit_gaussian(k_init, cen=self.cen, max_iter=100)
-
+        sig = 10*sig
 
         if self.use_multimodal:
             # Fit multimodal Gaussian to PSFs for initialization

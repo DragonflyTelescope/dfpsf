@@ -1,7 +1,7 @@
 import torch
 import pytest
-from psf_matching.loss import total_variation, l2_norm_penalty, size_penalty, loss_function
-from psf_matching.lossTracker import LossTracker
+from dfpsf.loss import total_variation, l2_norm_penalty, size_penalty, loss_function
+from dfpsf.lossTracker import LossTracker
 
 def test_total_variation_zero_kernel():
     kernel = torch.zeros((5, 5))

@@ -252,7 +252,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
             raise ValueError("No stars detected!")
 
     # Add an SNR filter threshold (you can adjust this value based on your needs)
-    min_snr = 1.0  # Example threshold for minimum SNR
+    min_snr = 5.0  # Example threshold for minimum SNR
     # Filter out edge sources and apply other criteria
     good_sources = sources[
         # Remove sources near edges
@@ -342,6 +342,7 @@ def extract_star_psfs(image_data, sources, size=25):
             pass
         else:
             raise
+    print(sources.columns)
     # Filter sources
     good_sources = sources[
         (sources['x'] > edge_margin) &
@@ -423,7 +424,7 @@ def build_psf_model(stars, oversampling=1, maxiters=10):
     epsf, fitted_stars = epsf_builder(stars)
     return epsf
 
-def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=15, maxiters=10, edge_buffer=20):
+def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=25, maxiters=10, edge_buffer=20):
     """
     Main function to calculate PSF from an astronomical image
 
@@ -510,7 +511,7 @@ def plot_psf(image_data, epsf, save_path=None):
     else:
         plt.show()
 
-def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20):
+def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20, psf_size=25):
     """
     Create an effective PSF model from an astronomical image
     Args:
@@ -520,7 +521,7 @@ def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20
     Returns:
 
     """
-    epsf, sources = calculate_psf(image, sources=sources, maxiters=maxiters, edge_buffer=edge_buffer)
+    epsf, sources = calculate_psf(image, sources=sources, maxiters=maxiters, edge_buffer=edge_buffer, psf_size=psf_size)
 
     # Plot the PSF model
     if save_path:

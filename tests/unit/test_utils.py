@@ -3,7 +3,7 @@ import torch
 import pytest
 from torch.fft import fft2, ifft2
 import torch.nn.functional as F
-from psf_matching.utils import get_device, convolve, twodgauss, twodgauss_np, twodgauss_grid, fit_gaussian_to_psf, \
+from dfpsf.utils import get_device, convolve, twodgauss, twodgauss_np, twodgauss_grid, fit_gaussian_to_psf, \
     twodgauss_grid_vectorized, twodgauss_vectorized, twodgauss_multimodal_vectorized, unpack_params, twodgauss_multimodal, \
     loss_fn, get_bounds, fit_multimodal_gaussian_to_psf, deconvolve_psfs, torch_simple_fit_gaussian
 from math import isclose

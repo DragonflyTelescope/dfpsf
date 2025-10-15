@@ -4,26 +4,25 @@ import numpy as np
 from astropy.io import fits
 from astropy.wcs import WCS
 from unittest.mock import patch, MagicMock
-from psf_matching.tiling.utils import (
+from dfpsf.tiling.utils import (
     estimate_rotation_angle,
     create_image_tiles,
     set_global_seed,
     interpolate_from_tiles,
     extract_values_at_position,
-    extract_kernels,
-apply_convolution,
+    apply_convolution,
     apply_convolution_batch,
     reconstruct_from_tile_values,
-create_epsf_tile,
+    create_epsf_tile,
     process_all_tiles,
-process_wrapper,
-run_multiprocessing,
-visualize_tiles,
-process_psf_pair,
-epsf_wrapper,
-plot_pkc,
-collect_params,
-extract_region,
+    process_wrapper,
+    run_multiprocessing,
+    visualize_tiles,
+    process_psf_pair,
+    epsf_wrapper,
+    plot_pkc,
+    collect_params,
+    extract_region,
 )
 
 def test_estimate_rotation_angle_identity():
@@ -45,7 +44,7 @@ def test_create_image_tiles_grid(tmp_path):
         grid_size=(2, 2), tile_size=(100, 100), save_intermediate=False
     )
     assert len(cutouts) == 4
-    assert all(isinstance(cut.data, np.ndarray) for cut in cutouts)
+    assert all(isinstance(cut, np.ndarray) for cut in cutouts)
 
 def test_set_global_seed_determinism():
     set_global_seed(123)
@@ -93,10 +92,10 @@ def fake_fits():
     hdu.data = np.ones((50, 50))
     return [hdu]
 
-@patch("psf_matching.tiling.utils.fits.open")
-@patch("psf_matching.tiling.utils.create_epsf")
-@patch("psf_matching.tiling.utils.cosmicray_lacosmic")
-@patch("psf_matching.tiling.utils.fits.writeto")
+@patch("dfpsf.tiling.utils.fits.open")
+@patch("dfpsf.tiling.utils.create_epsf")
+@patch("dfpsf.tiling.utils.cosmicray_lacosmic")
+@patch("dfpsf.tiling.utils.fits.writeto")
 def test_create_epsf_tile_success(mock_write, mock_cr, mock_create, mock_open, fake_fits):
     mock_open.return_value = fake_fits
     mock_cr.return_value = (np.ones((50, 50)), None)
@@ -107,7 +106,7 @@ def test_create_epsf_tile_success(mock_write, mock_cr, mock_create, mock_open, f
     assert psf2.shape == (8, 8)
     assert mock_write.call_count == 2
 
-@patch("psf_matching.tiling.utils.optimize_psf_langevin")
+@patch("dfpsf.tiling.utils.optimize_psf_langevin")
 def test_process_psf_pair_success(mock_opt):
     psf1 = np.ones((10, 10))
     psf2 = np.ones((10, 10))
@@ -121,16 +120,16 @@ def test_process_psf_pair_none():
     assert result is None
 
 
-@patch("psf_matching.tiling.utils.create_epsf_tile")
-@patch("psf_matching.tiling.utils.bind_worker_to_core")
+@patch("dfpsf.tiling.utils.create_epsf_tile")
+@patch("dfpsf.tiling.utils.bind_worker_to_core")
 def test_epsf_wrapper_seed_control(mock_bind, mock_create):
     mock_create.return_value = (0, np.ones((5, 5)), np.ones((5, 5)))
     result = epsf_wrapper((0, 0))
     assert result[0] == 0
     assert result[1].shape == (5, 5)
 
-@patch("psf_matching.tiling.utils.process_psf_pair")
-@patch("psf_matching.tiling.utils.bind_worker_to_core")
+@patch("dfpsf.tiling.utils.process_psf_pair")
+@patch("dfpsf.tiling.utils.bind_worker_to_core")
 def test_process_wrapper_success(mock_bind, mock_process):
     psf1 = np.ones((5, 5))
     psf2 = np.ones((5, 5))
@@ -139,8 +138,8 @@ def test_process_wrapper_success(mock_bind, mock_process):
     assert result[0] == 3
     assert isinstance(result[1], torch.Tensor)
 
-@patch("psf_matching.tiling.utils.process_wrapper")
-@patch("psf_matching.tiling.utils.mp.get_context")
+@patch("dfpsf.tiling.utils.process_wrapper")
+@patch("dfpsf.tiling.utils.mp.get_context")
 def test_run_multiprocessing_basic(mock_ctx, mock_proc):
     fake_pool = MagicMock()
     fake_pool.__enter__.return_value = fake_pool
@@ -155,9 +154,9 @@ def test_run_multiprocessing_basic(mock_ctx, mock_proc):
     assert isinstance(results[0][1], torch.Tensor)
 
 
-@patch("psf_matching.tiling.utils.epsf_wrapper")
-@patch("psf_matching.tiling.utils.mp.get_context")
-@patch("psf_matching.tiling.utils.psutil.cpu_count")
+@patch("dfpsf.tiling.utils.epsf_wrapper")
+@patch("dfpsf.tiling.utils.mp.get_context")
+@patch("dfpsf.tiling.utils.psutil.cpu_count")
 def test_process_all_tiles_basic(mock_cpu_count, mock_get_ctx, mock_epsf_wrapper):
     num_tiles = 4
     fake_cores = 2
@@ -192,14 +191,14 @@ def test_process_all_tiles_basic(mock_cpu_count, mock_get_ctx, mock_epsf_wrapper
     assert mock_cpu_count.call_count >= 1
 
 
-@patch("psf_matching.tiling.utils.plt.show")
+@patch("dfpsf.tiling.utils.plt.show")
 def test_visualize_tiles_from_array(mock_show):
     image = np.ones((300, 300))  # Synthetic image
     visualize_tiles(fits_file=image, tile_size=(100, 100), grid_size=(2, 2))
     assert mock_show.called
 
-@patch("psf_matching.tiling.utils.plt.savefig")
-@patch("psf_matching.tiling.utils.plt.show")
+@patch("dfpsf.tiling.utils.plt.savefig")
+@patch("dfpsf.tiling.utils.plt.show")
 def test_visualize_tiles_saves_output(mock_show, mock_savefig, tmp_path):
     image = np.ones((300, 300))
     output_folder = tmp_path / "output"
@@ -208,8 +207,8 @@ def test_visualize_tiles_saves_output(mock_show, mock_savefig, tmp_path):
     assert output_folder.exists()
 
 
-@patch("psf_matching.tiling.utils.plt.tight_layout")
-@patch("psf_matching.tiling.utils.convolve")
+@patch("dfpsf.tiling.utils.plt.tight_layout")
+@patch("dfpsf.tiling.utils.convolve")
 def test_plot_pkc_runs(mock_convolve, mock_tight):
     # Prepare input tensors
     psf1 = torch.ones((5, 5))
@@ -235,7 +234,7 @@ def test_plot_pkc_runs(mock_convolve, mock_tight):
     assert mock_convolve.call_count == 2
     assert mock_tight.called
 
-@patch("psf_matching.tiling.utils.twodgauss_multimodal")
+@patch("dfpsf.tiling.utils.twodgauss_multimodal")
 def test_collect_params_mocked_gaussians(mock_gauss):
     num_tiles = 2
     n_components = 2
@@ -311,10 +310,10 @@ def test_extract_region_padding_and_mismatch():
     # All values should be 1
     assert torch.all(result == 1)
 
-@patch("psf_matching.tiling.utils.apply_convolution_batch")
-@patch("psf_matching.tiling.utils.extract_region")
-@patch("psf_matching.tiling.utils.extract_kernels")
-@patch("psf_matching.tiling.utils.tqdm", lambda x, **kwargs: x)  # No-op tqdm
+@patch("dfpsf.tiling.utils.apply_convolution_batch")
+@patch("dfpsf.tiling.utils.extract_region")
+@patch("dfpsf.tiling.utils.extract_kernels")
+@patch("dfpsf.tiling.utils.tqdm", lambda x, **kwargs: x)  # No-op tqdm
 def test_apply_convolution_basic(mock_extract_kernels, mock_extract_region, mock_apply_batch):
     # Set up fake inputs
     image = torch.ones((4, 4))

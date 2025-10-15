@@ -4,7 +4,7 @@ import numpy as np
 from unittest.mock import Mock, patch
 import os
 
-from psf_matching.doubleKernel.matchingPSF import LangevinOptimizer
+from dfpsf.doubleKernel.matchingPSF import LangevinOptimizer
 
 class TestLangevinOptimizer(unittest.TestCase):
     def setUp(self):
@@ -87,8 +87,8 @@ class TestLangevinOptimizer(unittest.TestCase):
         temp_very_late = self.optimizer.get_temperature(10000)
         self.assertGreaterEqual(temp_very_late, self.optimizer.min_temperature)
 
-    @patch('psf_matching.doubleKernel.matchingPSF.loss_function')
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')
+    @patch('dfpsf.doubleKernel.matchingPSF.loss_function')
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')
     def test_optimize_basic_run(self, mock_fit_gaussian, mock_loss):
         """Test if optimization runs without errors"""
 
@@ -128,7 +128,7 @@ class TestLangevinOptimizer(unittest.TestCase):
             assert dummy_params.grad is not None
 
 
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
     def test_initialize_parameters(self, mock_fit_gaussian):
         """Test if parameters are initialized correctly"""
         # Mock the Gaussian fitting function to return known values
@@ -241,8 +241,8 @@ class TestLangevinOptimizerMultiModal(unittest.TestCase):
         temp_very_late = self.optimizer.get_temperature(10000)
         self.assertGreaterEqual(temp_very_late, self.optimizer.min_temperature)
 
-    @patch('psf_matching.doubleKernel.matchingPSF.loss_function')
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_multimodal_gaussian_to_psf')
+    @patch('dfpsf.doubleKernel.matchingPSF.loss_function')
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_multimodal_gaussian_to_psf')
     def test_optimize_basic_run(self, mock_fit_gaussian, mock_loss):
         """Test if optimization runs without errors"""
 
@@ -284,7 +284,7 @@ class TestLangevinOptimizerMultiModal(unittest.TestCase):
             assert dummy_params.grad is not None
 
 
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
     def test_initialize_parameters(self, mock_fit_gaussian):
         """Test if parameters are initialized correctly"""
         # Mock the Gaussian fitting function to return known values
