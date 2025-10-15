@@ -8,7 +8,7 @@ from photutils.psf import ImagePSF
 import tempfile
 import os
 
-from psf_matching.create_espf import clean_morphology_params, estimate_fwhm, find_stars, extract_star_psfs, build_psf_model, \
+from dfpsf.create_epsf import clean_morphology_params, estimate_fwhm, find_stars, extract_star_psfs, build_psf_model, \
     calculate_psf, create_epsf, plot_psf
 
 
@@ -99,6 +99,7 @@ def image_with_centered_star():
     sources = Table()
     sources['xcentroid'] = [size // 2]
     sources['ycentroid'] = [size // 2]
+    sources['mag'] = [13]
 
     return image, sources
 
@@ -120,6 +121,7 @@ def test_extract_star_psfs_edge_failure():
     sources = Table()
     sources['xcentroid'] = [3]
     sources['ycentroid'] = [3]
+    sources['mag'] = [13]
 
     with pytest.raises(ValueError, match="No valid stars found after edge filtering"):
         extract_star_psfs(image, sources, size=25)
@@ -146,6 +148,7 @@ def mock_image_and_sources():
     sources = Table()
     sources['xcentroid'] = [size // 2, size // 2 + 1]
     sources['ycentroid'] = [size // 2, size // 2 + 1]
+    sources['mag'] = [13]
 
     return image, sources
 
@@ -190,7 +193,7 @@ def test_create_epsf_and_save_plot(mock_image_and_sources):
         out_path = os.path.join(tmpdir, "epsf_plot.png")
         psf_data, used_sources = create_epsf(image, sources=sources, save_path=out_path)
 
-        assert psf_data.shape == (17, 17)
+        assert psf_data.shape == (27, 27)
         assert len(used_sources) > 0
         assert os.path.exists(out_path)
 

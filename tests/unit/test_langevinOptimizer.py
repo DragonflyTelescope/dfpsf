@@ -4,7 +4,7 @@ import numpy as np
 from unittest.mock import Mock, patch
 import os
 
-from psf_matching.doubleKernel.matchingPSF import LangevinOptimizer
+from dfpsf.doubleKernel.matchingPSF import LangevinOptimizer, optimize_psf_langevin
 
 class TestLangevinOptimizer(unittest.TestCase):
     def setUp(self):
@@ -87,8 +87,8 @@ class TestLangevinOptimizer(unittest.TestCase):
         temp_very_late = self.optimizer.get_temperature(10000)
         self.assertGreaterEqual(temp_very_late, self.optimizer.min_temperature)
 
-    @patch('psf_matching.doubleKernel.matchingPSF.loss_function')
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')
+    @patch('dfpsf.doubleKernel.matchingPSF.loss_function')
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')
     def test_optimize_basic_run(self, mock_fit_gaussian, mock_loss):
         """Test if optimization runs without errors"""
 
@@ -128,7 +128,7 @@ class TestLangevinOptimizer(unittest.TestCase):
             assert dummy_params.grad is not None
 
 
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
     def test_initialize_parameters(self, mock_fit_gaussian):
         """Test if parameters are initialized correctly"""
         # Mock the Gaussian fitting function to return known values
@@ -241,8 +241,8 @@ class TestLangevinOptimizerMultiModal(unittest.TestCase):
         temp_very_late = self.optimizer.get_temperature(10000)
         self.assertGreaterEqual(temp_very_late, self.optimizer.min_temperature)
 
-    @patch('psf_matching.doubleKernel.matchingPSF.loss_function')
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_multimodal_gaussian_to_psf')
+    @patch('dfpsf.doubleKernel.matchingPSF.loss_function')
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_multimodal_gaussian_to_psf')
     def test_optimize_basic_run(self, mock_fit_gaussian, mock_loss):
         """Test if optimization runs without errors"""
 
@@ -284,7 +284,7 @@ class TestLangevinOptimizerMultiModal(unittest.TestCase):
             assert dummy_params.grad is not None
 
 
-    @patch('psf_matching.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
+    @patch('dfpsf.doubleKernel.matchingPSF.fit_gaussian_to_psf')  # Replace 'your_module' with actual module name
     def test_initialize_parameters(self, mock_fit_gaussian):
         """Test if parameters are initialized correctly"""
         # Mock the Gaussian fitting function to return known values
@@ -299,6 +299,64 @@ class TestLangevinOptimizerMultiModal(unittest.TestCase):
         self.assertEqual(len(params), 26)  # Number of parameters
         self.assertTrue(params.requires_grad)
         self.assertEqual(params.dtype, torch.float32)
+
+
+class TestOptimizePSFLangevin(unittest.TestCase):
+    """Basic tests for the optimize_psf_langevin wrapper function"""
+    
+    @patch('dfpsf.doubleKernel.matchingPSF.LangevinOptimizer')
+    def test_basic_functionality(self, mock_optimizer_class):
+        """Test basic function call works and returns expected types"""
+        # Setup mock
+        mock_optimizer_instance = Mock()
+        mock_optimizer_instance.optimize.return_value = (
+            torch.tensor([1.0, 0.0, 0.1, 0.1, 0.5, 0.8, 45.0, 0.6, 0.9, 30.0]),
+            0.5
+        )
+        mock_optimizer_class.return_value = mock_optimizer_instance
+        
+        # Call function
+        img1 = torch.randn(15, 15)
+        img2 = torch.randn(15, 15)
+        best_params, best_loss = optimize_psf_langevin(
+            img1, img2, cen=7, n_steps=100, verbose=False
+        )
+        
+        # Verify it was called and returns correct types
+        mock_optimizer_class.assert_called_once()
+        mock_optimizer_instance.optimize.assert_called_once()
+        self.assertIsNotNone(best_params)
+        self.assertIsInstance(best_loss, (float, int))
+        self.assertGreaterEqual(best_loss, 0)
+    
+    @patch('dfpsf.doubleKernel.matchingPSF.LangevinOptimizer')
+    def test_auto_center_when_none(self, mock_optimizer_class):
+        """Test that center is calculated automatically when cen=None"""
+        mock_optimizer_instance = Mock()
+        mock_optimizer_instance.optimize.return_value = (torch.ones(10), 0.5)
+        mock_optimizer_class.return_value = mock_optimizer_instance
+        
+        img1 = torch.randn(20, 20)
+        img2 = torch.randn(15, 15)
+        optimize_psf_langevin(img1, img2, cen=None, verbose=False)
+        
+        # Check that center was set to max(shapes) // 2
+        call_args = mock_optimizer_class.call_args[0]
+        self.assertEqual(call_args[2], 10)  # 20 // 2
+    
+    @patch('torch.manual_seed')
+    @patch('dfpsf.doubleKernel.matchingPSF.LangevinOptimizer')
+    def test_seed_sets_random_state(self, mock_optimizer_class, mock_torch_seed):
+        """Test that providing a seed calls torch.manual_seed"""
+        mock_optimizer_instance = Mock()
+        mock_optimizer_instance.optimize.return_value = (torch.ones(10), 0.5)
+        mock_optimizer_class.return_value = mock_optimizer_instance
+        
+        img1 = torch.randn(15, 15)
+        img2 = torch.randn(15, 15)
+        optimize_psf_langevin(img1, img2, seed=42, verbose=False)
+        
+        mock_torch_seed.assert_called_once_with(42)
 
 if __name__ == '__main__':
     unittest.main()

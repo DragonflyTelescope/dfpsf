@@ -1,3 +1,52 @@
 [build-system]
 requires = ["setuptools>=45", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "dfpsf"
+version = "1.0.0"
+dynamic = []
+authors = [
+  { name = "Carter Rhea", email = "carter.rhea@dragonfly1000.com" },
+]
+description = ""
+readme = "README.md"
+requires-python = ">=3.8"
+
+
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Astronomy",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.8",
+  "Operating System :: OS Independent",
+]
+
+dependencies = [
+  "numpy>=1.17.0",
+  "astropy>=4.0",
+  "torch>=1.9.0",
+    "scipy>=1.15.2",
+    "tqdm>=4.67.1",
+    "photutils>=2.0.2",
+  "matplotlib>=3.10.1",
+  "astroscrappy>=1.2.0",
+  "cmcrameri>=1.9",
+  "psutil>=5.1.0",
+  "emcee",
+  "tqdm",
+  "pandas>=2.2.2"
+
+]
+
+[project.optional-dependencies]
+docs = [
+  "sphinx>=5.0.0",
+  "sphinx-rtd-theme>=1.0.0",
+  "sphinx-autoapi>=2.0.0",
+  "nbsphinx>=0.8.9",
+  "ipykernel>=6.0.0",
+  "matplotlib>=3.4.0",
+  "sphinx-copybutton==0.5.2"
+]
