@@ -1,5 +1,8 @@
 # PSF Matching
 
+[![Tests](https://github.com/DragonflyTelescope/dfpsf/actions/workflows/tests.yml/badge.svg)](https://github.com/DragonflyTelescope/dfpsf/actions/workflows/tests.yml)
+
+
 This repository contains the base code and tests for PSF matching.
 
 The two different solvers (emcee-based and stochastic gradient monte carlo) can be found in the folders 

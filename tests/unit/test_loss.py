@@ -100,3 +100,43 @@ def test_loss_function_multimodal(dummy_psfs):
     assert isinstance(loss, torch.Tensor)
     assert loss > 0
     assert loss_tracker.history['total_loss'][-1] == loss
+
+def test_loss_function_single_gaussian(dummy_psfs):
+    """Test loss function with single Gaussian (use_multimodal=False)"""
+    psf1, psf2 = dummy_psfs
+    device = psf1.device
+    cen = 10
+    
+    # Parameters for single Gaussian: s1, o1, dx1, dy1, sig_k1, q1, pa_k1, sig_k2, q2, pa_k2
+    params = torch.tensor([
+        1.0,   # s1
+        0.0,   # o1
+        0.0,   # dx1
+        0.0,   # dy1
+        1.5,   # sig_k1
+        1.0,   # q1
+        0.0,   # pa_k1
+        1.0,   # sig_k2
+        1.0,   # q2
+        0.0    # pa_k2
+    ])
+    
+    loss_tracker = LossTracker('./tmp')
+    
+    loss = loss_function(
+        psf1=psf1,
+        psf2=psf2,
+        cen=cen,
+        params=params,
+        loss_tracker=loss_tracker,
+        use_multimodal=False,
+        device=device,
+        img_variance=1.0,
+        n_pixels=psf1.numel()
+    )
+    
+    # Basic assertions
+    assert isinstance(loss, torch.Tensor)
+    assert loss > 0
+    assert loss_tracker.history['total_loss'][-1] == loss
+

@@ -528,11 +528,3 @@ def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20
 
     return epsf.data, sources
 
-# Example usage:
-if __name__ == "__main__":
-    image_path = "../../data/org_cut1.fits"
-    image_data = fits.getdata(image_path)
-    epsf, sources = calculate_psf(image_data)
-
-    # Plot the PSF model
-    plot_psf(image_data, epsf, save_path="psf_model.png")
