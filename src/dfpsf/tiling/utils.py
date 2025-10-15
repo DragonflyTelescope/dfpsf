@@ -7,7 +7,6 @@ from astropy.wcs import WCS
 import matplotlib.pyplot as plt
 import numpy as np
 from astropy.nddata import Cutout2D
-from ccdproc import cosmicray_lacosmic
 from dfpsf.create_epsf import create_epsf
 from dfpsf.doubleKernel.matchingPSF import optimize_psf_langevin, convolve
 import cmcrameri.cm as cmc

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch.fft import fft2, ifft2, fftshift, ifftshift
+from torch.fft import fft2, ifft2, fftshift
 from scipy.optimize import differential_evolution
 from typing import Tuple
 
