@@ -36,7 +36,8 @@ dependencies = [
   "psutil>=5.1.0",
   "emcee",
   "tqdm",
-  
+  "pandas>=2.2.2"
+
 ]
 
 [project.optional-dependencies]
