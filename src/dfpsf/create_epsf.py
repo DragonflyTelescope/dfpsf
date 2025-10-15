@@ -6,7 +6,6 @@ from photutils.psf import EPSFBuilder
 from astropy.nddata import NDData
 from astropy.io import fits
 from scipy.spatial.distance import pdist, squareform
-from astropy.table import vstack
 
 
 def clean_morphology_params(table, sigma=2.0):

@@ -696,7 +696,7 @@ def torch_simple_fit_gaussian(kernel: torch.tensor, cen:str=None, max_iter:int=1
     return [
         dx.item(),
         dy.item(),
-        sig.item()/10,
+        sig.item()/2,
         q.item(),
         pa.item()
     ]

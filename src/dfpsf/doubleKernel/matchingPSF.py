@@ -172,7 +172,6 @@ class LangevinOptimizer:
             # update bounds based off sigma values
             self.bounds['sig_k1'] = (self.bounds['sig_k1'][0], sig1)
             self.bounds['sig_k2'] = (self.bounds['sig_k2'][0], sig2)
-        print(f'Initial parameters: \n {params}')
         return params
 
     def apply_bounds(self, params):
@@ -445,34 +444,3 @@ def optimize_psf_langevin(img1, img2, cen=None, n_steps=1000,
                                   )
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss
-
-
-def main():
-    """
-    Run simple test for profiling purposes
-    """
-    size = 3  # size of psf image == 2 * size
-    noise_level = 1e-3  # Adjust this value to control noise amount
-    device = 'cpu'  # Set to 'cpu' explicitly
-
-    psf1 = torch.tensor(twodgauss_np(0, 0, 1, 1, 0, cen=size), dtype=torch.float64, device=device)
-    noise1 = noise_level * torch.randn_like(psf1)
-    psf1 = psf1 + noise1
-    psf2 = torch.tensor(twodgauss_np(0, 0, 1., 1, 0, cen=size), dtype=torch.float64, device=device)
-    noise2 = noise_level * torch.randn_like(psf2)
-    psf2 = psf2 + noise2
-
-    best_params = optimize_psf_langevin(psf1, psf2, n_steps=1000,
-                                        device=device)
-    return best_params
-
-
-if __name__ == "__main__":
-    import torch.profiler
-
-    with torch.profiler.profile(
-            activities=[torch.profiler.ProfilerActivity.CPU],
-            record_shapes=True,
-            profile_memory=True
-    ) as prof:
-        main()
