@@ -1,12 +1,14 @@
-import os
-import torch
-import numpy as np
-import random
-from dfpsf.lossTracker import LossTracker
-from dfpsf.utils import get_device, twodgauss, twodgauss_np, convolve, fit_gaussian_to_psf, \
-    fit_multimodal_gaussian_to_psf, twodgauss_multimodal, torch_simple_fit_gaussian
-from dfpsf.loss import loss_function
 import logging
+import os
+import random
+
+import numpy as np
+import torch
+
+from dfpsf.loss import loss_function
+from dfpsf.lossTracker import LossTracker
+from dfpsf.utils import fit_multimodal_gaussian_to_psf, torch_simple_fit_gaussian
+
 logger = logging.getLogger(__name__)
 EPSILON = 1e-8
 
@@ -17,8 +19,20 @@ class LangevinOptimizer:
 
     """
 
-    def __init__(self, img1, img2, cen, n_steps=10000, step_size=2e-3, temperature=1e-2,
-                 noise_scale=1e-2, verbose=True, use_multimodal=True, n_components=2, device='cpu'):
+    def __init__(
+        self,
+        img1: torch.Tensor,
+        img2: torch.Tensor,
+        cen: int,
+        n_steps: int = 10000,
+        step_size: float = 2e-3,
+        temperature: float = 1e-2,
+        noise_scale: float = 1e-2,
+        verbose: bool = True,
+        use_multimodal: bool = True,
+        n_components: int = 2,
+        device: str = "cpu",
+    ):
         """
         Initialize the optimizer
 
@@ -51,7 +65,9 @@ class LangevinOptimizer:
         self.min_temperature = 1e-4  # minimum temperature for LD
         self.temperature = temperature
         self.noise_scale = noise_scale
-        self.cycle_length = torch.tensor(500, device=device)  # Length of annealing cycle
+        self.cycle_length = torch.tensor(
+            500, device=device
+        )  # Length of annealing cycle
         self.bias_factor = 1
         self.smoothing_factor = 0.9
         self.G_alpha = 0.9
@@ -66,46 +82,42 @@ class LangevinOptimizer:
         # Parameter bounds
         if self.use_multimodal:
             # Create parameter bounds for multimodal Gaussian
-            self.bounds = {
-                's1': (0.01, 10),
-                'o1': (-1, 1),
+            self.bounds: dict[str, tuple[float, float]] = {
+                "s1": (0.01, 10.0),
+                "o1": (-1.0, 1.0),
             }
 
             # Add bounds for each component in kernel 1
             for i in range(n_components):
-                self.bounds.update({
-                    f'dx1_{i}': (-2.5, 2.5),
-                    f'dy1_{i}': (-2.5, 2.5),
-                    f'sig_k1_{i}': (0.01, 2.0),
-                    f'q1_{i}': (0.3, 1.2),
-                    f'pa_k1_{i}': (0.0, 360.0),
-                    f'weight1_{i}': (0.01, 1.0),
-                })
+                self.bounds[f"dx1_{i}"] = (-2.5, 2.5)
+                self.bounds[f"dy1_{i}"] = (-2.5, 2.5)
+                self.bounds[f"sig_k1_{i}"] = (0.01, 2.0)
+                self.bounds[f"q1_{i}"] = (0.3, 1.2)
+                self.bounds[f"pa_k1_{i}"] = (0.0, 360.0)
+                self.bounds[f"weight1_{i}"] = (0.01, 1.0)
 
             # Add bounds for each component in kernel 2
             for i in range(n_components):
-                self.bounds.update({
-                    f'dx2_{i}': (-2.5, 2.5),
-                    f'dy2_{i}': (-2.5, 2.5),
-                    f'sig_k2_{i}': (0.01, 2.0),
-                    f'q2_{i}': (0.3, 1.2),
-                    f'pa_k2_{i}': (0.0, 360.0),
-                    f'weight2_{i}': (0.01, 1.0),
-                })
+                self.bounds[f"dx2_{i}"] = (-2.5, 2.5)
+                self.bounds[f"dy2_{i}"] = (-2.5, 2.5)
+                self.bounds[f"sig_k2_{i}"] = (0.01, 2.0)
+                self.bounds[f"q2_{i}"] = (0.3, 1.2)
+                self.bounds[f"pa_k2_{i}"] = (0.0, 360.0)
+                self.bounds[f"weight2_{i}"] = (0.01, 1.0)
         else:
-            self.bounds = {
-                's1': (0.01, 10),
-                'o1': (-1, 1),
-                'dx1': (-2.5, 2.5),
-                'dy1': (-2.5, 2.5),
+            self.bounds: dict[str, tuple[float, float]] = {
+                "s1": (0.01, 10.0),
+                "o1": (-1.0, 1.0),
+                "dx1": (-2.5, 2.5),
+                "dy1": (-2.5, 2.5),
                 # Kernel 1
-                'sig_k1': (0.01, 2.0),
-                'q1': (0.3, 1.2),
-                'pa_k1': (0.0, 360.0),
+                "sig_k1": (0.01, 2.0),
+                "q1": (0.3, 1.2),
+                "pa_k1": (0.0, 360.0),
                 # Kernel 2
-                'sig_k2': (0.01, 2.0),
-                'q2': (0.3, 1.2),
-                'pa_k2': (0.0, 360.0)
+                "sig_k2": (0.01, 2.0),
+                "q2": (0.3, 1.2),
+                "pa_k2": (0.0, 360.0),
             }
 
         # Precompute constant values
@@ -124,36 +136,60 @@ class LangevinOptimizer:
 
         if self.use_multimodal:
             # Fit multimodal Gaussian to PSFs for initialization
-            dx1_list, dy1_list, sig1_list, q1_list, pa1_list, weight1_list = fit_multimodal_gaussian_to_psf(
-                self.img2, self.cen, n_components=self.n_components, device=self.device)
+            dx1_list, dy1_list, sig1_list, q1_list, pa1_list, weight1_list = (
+                fit_multimodal_gaussian_to_psf(
+                    self.img2,
+                    self.cen,
+                    n_components=self.n_components,
+                    device=self.device,
+                )
+            )
 
-            dx2_list, dy2_list, sig2_list, q2_list, pa2_list, weight2_list = fit_multimodal_gaussian_to_psf(
-                self.img1, self.cen, n_components=self.n_components, device=self.device)
+            dx2_list, dy2_list, sig2_list, q2_list, pa2_list, weight2_list = (
+                fit_multimodal_gaussian_to_psf(
+                    self.img1,
+                    self.cen,
+                    n_components=self.n_components,
+                    device=self.device,
+                )
+            )
 
             # Combine all parameters into a flat list
             params_list = [1.0, 0.0]  # s1, o1
 
             # Add kernel 1 parameters
             for i in range(self.n_components):
-                params_list.extend([dx1_list[i], dy1_list[i], sig1_list[i], q1_list[i], pa1_list[i]])
+                params_list.extend(
+                    [dx1_list[i], dy1_list[i], sig1_list[i], q1_list[i], pa1_list[i]]
+                )
 
             # Add kernel 1 weights
             params_list.extend(weight1_list)
 
             # Add kernel 2 parameters
             for i in range(self.n_components):
-                params_list.extend([dx2_list[i], dy2_list[i], sig2_list[i], q2_list[i], pa2_list[i]])
+                params_list.extend(
+                    [dx2_list[i], dy2_list[i], sig2_list[i], q2_list[i], pa2_list[i]]
+                )
 
             # Add kernel 2 weights
             params_list.extend(weight2_list)
 
             # Convert to tensor
-            params = torch.tensor(params_list, dtype=torch.float32, requires_grad=True, device=self.device)
+            params = torch.tensor(
+                params_list, dtype=torch.float32, requires_grad=True, device=self.device
+            )
 
             # Update bounds based on initial values (optional)
             for i in range(self.n_components):
-                self.bounds[f'sig_k1_{i}'] = (self.bounds[f'sig_k1_{i}'][0], float(sig1_list[i] * 2))
-                self.bounds[f'sig_k2_{i}'] = (self.bounds[f'sig_k2_{i}'][0], float(sig2_list[i] * 2))
+                self.bounds[f"sig_k1_{i}"] = (
+                    self.bounds[f"sig_k1_{i}"][0],
+                    float(sig1_list[i] * 2),
+                )
+                self.bounds[f"sig_k2_{i}"] = (
+                    self.bounds[f"sig_k2_{i}"][0],
+                    float(sig2_list[i] * 2),
+                )
 
             return params
 
@@ -162,16 +198,27 @@ class LangevinOptimizer:
             _, _, sig1, q1, pa1 = torch_simple_fit_gaussian(self.img2, self.cen)
             # Fit Gaussian to PSF1 for kernel2
             _, _, sig2, q2, pa2 = torch_simple_fit_gaussian(self.img1, self.cen)
-            params = torch.tensor([
-                1, 0,  # s1, o1
-                0, 0,  # dx, dy
-                sig1, q1, pa1,
-                sig2, q2, pa2
-            ], dtype=torch.float32, requires_grad=True, device=self.device)
+            params = torch.tensor(
+                [
+                    1,
+                    0,  # s1, o1
+                    0,
+                    0,  # dx, dy
+                    sig1,
+                    q1,
+                    pa1,
+                    sig2,
+                    q2,
+                    pa2,
+                ],
+                dtype=torch.float32,
+                requires_grad=True,
+                device=self.device,
+            )
 
             # update bounds based off sigma values
-            self.bounds['sig_k1'] = (self.bounds['sig_k1'][0], sig1)
-            self.bounds['sig_k2'] = (self.bounds['sig_k2'][0], sig2)
+            self.bounds["sig_k1"] = (self.bounds["sig_k1"][0], sig1)
+            self.bounds["sig_k2"] = (self.bounds["sig_k2"][0], sig2)
         return params
 
     def apply_bounds(self, params):
@@ -192,34 +239,51 @@ class LangevinOptimizer:
         """
         if self.use_multimodal:
             # Create parameter names list for multimodal Gaussian
-            names = ['s1', 'o1']
+            names = ["s1", "o1"]
 
             # Add names for kernel 1 parameters
             for i in range(self.n_components):
-                names.extend([f'dx1_{i}', f'dy1_{i}', f'sig_k1_{i}', f'q1_{i}', f'pa_k1_{i}'])
+                names.extend(
+                    [f"dx1_{i}", f"dy1_{i}", f"sig_k1_{i}", f"q1_{i}", f"pa_k1_{i}"]
+                )
 
             # Add names for kernel 1 weights
             for i in range(self.n_components):
-                names.append(f'weight1_{i}')
+                names.append(f"weight1_{i}")
 
             # Add names for kernel 2 parameters
             for i in range(self.n_components):
-                names.extend([f'dx2_{i}', f'dy2_{i}', f'sig_k2_{i}', f'q2_{i}', f'pa_k2_{i}'])
+                names.extend(
+                    [f"dx2_{i}", f"dy2_{i}", f"sig_k2_{i}", f"q2_{i}", f"pa_k2_{i}"]
+                )
 
             # Add names for kernel 2 weights
             for i in range(self.n_components):
-                names.append(f'weight2_{i}')
+                names.append(f"weight2_{i}")
         else:
-            names = ['s1', 'o1', 'dx1', 'dy1',
-                     'sig_k1', 'q1', 'pa_k1',
-                     'sig_k2', 'q2', 'pa_k2']
+            names = [
+                "s1",
+                "o1",
+                "dx1",
+                "dy1",
+                "sig_k1",
+                "q1",
+                "pa_k1",
+                "sig_k2",
+                "q2",
+                "pa_k2",
+            ]
 
         constrained_params = []
         for param, name in zip(params, names):
-            if 'pa' in name:
+            if "pa" in name:
                 # Handle position angles differently
-                constrained = (torch.atan2(torch.sin(param), torch.cos(param)) + np.pi) * 360 / np.pi
-            elif 'weight' in name:
+                constrained = (
+                    (torch.atan2(torch.sin(param), torch.cos(param)) + np.pi)
+                    * 360
+                    / np.pi
+                )
+            elif "weight" in name:
                 # Sigmoid bound for weights
                 lower, upper = self.bounds[name]
                 range_size = upper - lower
@@ -290,18 +354,20 @@ class LangevinOptimizer:
             Best loss value
         """
         params = self.initialize_parameters()
-        optimizer = torch.optim.Adam([params],
-                                     lr=self.step_size,  # keep your current step size initially
-                                     betas=(0.9, 0.999),  # default momentum parameters
-                                     eps=1e-8)  # slightly larger eps for stability
+        optimizer = torch.optim.Adam(
+            [params],
+            lr=self.step_size,  # keep your current step size initially
+            betas=(0.9, 0.999),  # default momentum parameters
+            eps=1e-8,
+        )  # slightly larger eps for stability
         scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
             optimizer,
             T_0=8000,  # Same less aggressive settings
             T_mult=2,
-            eta_min=1e-5
+            eta_min=1e-5,
         )
         # Initialization
-        best_loss = float('inf')
+        best_loss = float("inf")
         best_params = None
         recovery_threshold = 1.5  # if loss is 50% higher than best, reset
         steps_since_best = 0
@@ -320,13 +386,16 @@ class LangevinOptimizer:
             # Unpack both returns from apply_bounds
             constrained_params = self.apply_bounds(params)
             loss = loss_function(
-                psf1=self.img1, psf2=self.img2, cen=self.cen,
+                psf1=self.img1,
+                psf2=self.img2,
+                cen=self.cen,
                 params=constrained_params,
                 loss_tracker=self.tracker,
                 device=self.device,
-                img_variance=self.img_variance, n_pixels=self.n_pixels,
+                img_variance=self.img_variance,
+                n_pixels=self.n_pixels,
                 use_multimodal=self.use_multimodal,
-                n_components=self.n_components
+                n_components=self.n_components,
             )
             if torch.isnan(loss):  # Check for NaN
                 print(f"NaN loss at step {step}")
@@ -338,18 +407,27 @@ class LangevinOptimizer:
 
             # Momentum
             with torch.no_grad():
-                G = self.G_alpha * G + (1 - self.G_alpha) * (params.grad ** 2)
+                G = self.G_alpha * G + (1 - self.G_alpha) * (params.grad**2)
                 # Calculate precondition matrix (diagonal approximation)
-                preconditioner = (1.0 / (torch.sqrt(G) + EPSILON)).to(device=self.device)
+                preconditioner = (1.0 / (torch.sqrt(G) + EPSILON)).to(
+                    device=self.device
+                )
                 # Store the current gradient for momentum calculation
                 current_grad = params.grad.clone()
-                noise = torch.randn_like(params) * torch.sqrt(
-                    2 * self.temperature * self.step_size * preconditioner) * self.noise_scale
+                noise = (
+                    torch.randn_like(params)
+                    * torch.sqrt(2 * self.temperature * self.step_size * preconditioner)
+                    * self.noise_scale
+                )
                 params.grad = preconditioner * params.grad
                 # params.grad -= momentum  # include momentum in SGLD equation
-                params.grad += noise / self.step_size  # Include noise term in SGLD equation
-                momentum = self.smoothing_factor * momentum + (
-                            1 - self.smoothing_factor) * preconditioner * current_grad  # Calculate momentum for next step
+                params.grad += (
+                    noise / self.step_size
+                )  # Include noise term in SGLD equation
+                momentum = (
+                    self.smoothing_factor * momentum
+                    + (1 - self.smoothing_factor) * preconditioner * current_grad
+                )  # Calculate momentum for next step
 
             optimizer.step()  # Update parameters
             scheduler.step()
@@ -371,30 +449,53 @@ class LangevinOptimizer:
             else:
                 steps_since_best += 1
                 # Check if we need recovery
-                if (steps_since_best > max_steps_recovery and
-                        loss.item() > best_loss * recovery_threshold):
+                if (
+                    steps_since_best > max_steps_recovery
+                    and loss.item() > best_loss * recovery_threshold
+                ):
                     # Reset to best parameters
                     params.data = best_params.clone()
-                    optimizer = torch.optim.Adam([params], lr=self.step_size, betas=(0.9, 0.999), eps=1e-7)
+                    optimizer = torch.optim.Adam(
+                        [params], lr=self.step_size, betas=(0.9, 0.999), eps=1e-7
+                    )
                     scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
                         optimizer, T_0=1000, T_mult=2, eta_min=1e-5
                     )
                     steps_since_best = 0  # Reset counter
             # **Early Stopping Condition**
             if steps_since_improvement > patience:
-                logger.info(f"Early stopping at step {step}: No improvement for {patience} steps")
+                logger.info(
+                    f"Early stopping at step {step}: No improvement for {patience} steps"
+                )
                 break
             if (step + 1) % 1000 == 0 and self.verbose:
-                logger.info(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
-                print(f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}")
+                logger.info(
+                    f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}"
+                )
+                print(
+                    f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}"
+                )
         # After optimization, save the results
-        self.tracker.save_to_csv(f'{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv')
-        self.tracker.plot_losses(save_path=f'{self.tracker.loss_path}/loss_evolution.png')
+        self.tracker.save_to_csv(
+            f"{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv"
+        )
+        self.tracker.plot_losses(
+            save_path=f"{self.tracker.loss_path}/loss_evolution.png"
+        )
         return best_params, best_loss
 
 
-def optimize_psf_langevin(img1, img2, cen=None, n_steps=1000,
-                          use_multimodal=False, n_components=2, device='cpu', verbose=True, seed=None):
+def optimize_psf_langevin(
+    img1,
+    img2,
+    cen=None,
+    n_steps=1000,
+    use_multimodal=False,
+    n_components=2,
+    device="cpu",
+    verbose=True,
+    seed=None,
+):
     """
     Wrapper function for easy use of Langevin optimization
 
@@ -437,10 +538,15 @@ def optimize_psf_langevin(img1, img2, cen=None, n_steps=1000,
         random.seed(seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-    optimizer = LangevinOptimizer(img1, img2, cen, n_steps,
-                                  use_multimodal=use_multimodal,
-                                  n_components=n_components,
-                                  device=device, verbose=verbose
-                                  )
+    optimizer = LangevinOptimizer(
+        img1,
+        img2,
+        cen,
+        n_steps,
+        use_multimodal=use_multimodal,
+        n_components=n_components,
+        device=device,
+        verbose=verbose,
+    )
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss

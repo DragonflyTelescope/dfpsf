@@ -1,7 +1,4 @@
-src
-===
+Modules
+=======
 
-.. toctree::
-   :maxdepth: 4
-
-   psf_matching
+This section is deprecated. Please see :doc:`api` for API documentation.

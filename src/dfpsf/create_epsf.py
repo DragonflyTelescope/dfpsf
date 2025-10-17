@@ -1,10 +1,8 @@
 import numpy as np
+from astropy.nddata import NDData
 from astropy.stats import sigma_clipped_stats
 from photutils.detection import DAOStarFinder
-from photutils.psf import extract_stars
-from photutils.psf import EPSFBuilder
-from astropy.nddata import NDData
-from astropy.io import fits
+from photutils.psf import EPSFBuilder, extract_stars
 from scipy.spatial.distance import pdist, squareform
 
 
@@ -13,20 +11,20 @@ def clean_morphology_params(table, sigma=2.0):
     Remove outliers from morphological parameters using dynamic sigma clipping
     based on the population statistics.
 
-    Parameters:
-    -----------
+    Parameters
+    ----------
     table : astropy.table.Table
         Table containing morphological parameters
     sigma : float
         Number of standard deviations to use for population-based clipping
 
-    Returns:
-    --------
-    cleaned_table : astropy.table.Table
+    Returns
+    -------
+    astropy.table.Table
         New table with outliers removed
     """
     # Parameters to clean
-    params = ['roundness1', 'roundness2', 'sharpness']
+    params = ["roundness1", "roundness2", "sharpness"]
 
     # Create a mask that starts as all True
     total_mask = np.ones(len(table), dtype=bool)
@@ -36,7 +34,7 @@ def clean_morphology_params(table, sigma=2.0):
         mean, median, std = sigma_clipped_stats(table[param])
 
         # Create dynamic threshold based on population statistics
-        mask = (np.abs(table[param] - median) < sigma * std)
+        mask = np.abs(table[param] - median) < sigma * std
 
         # Print stats for this parameter
         n_removed_param = np.sum(~mask)
@@ -57,43 +55,42 @@ def estimate_fwhm(image_data, n_stars=10):
     """
     Estimate the typical FWHM of stars in an image
 
-    Parameters:
-    -----------
+    Parameters
+    ----------
     image_data : numpy.ndarray
         The 2D image array
     n_stars : int
         Number of brightest stars to use for estimation
 
-    Returns:
-    --------
+    Returns
+    -------
     float
         Median FWHM of measured stars
     dict
         Additional statistics about the FWHM distribution
     """
-    from astropy.stats import sigma_clipped_stats, gaussian_sigma_to_fwhm
-    from astropy.modeling import models, fitting
     import numpy as np
+    from astropy.modeling import fitting, models
+    from astropy.stats import gaussian_sigma_to_fwhm, sigma_clipped_stats
 
     # First find some stars using a rough initial FWHM guess
     mean, median, std = sigma_clipped_stats(image_data, sigma=3.0)
-    daofind = DAOStarFinder(fwhm=3.0, threshold=5. * std,
-                            sharplo=0.2, sharphi=1.0)
+    daofind = DAOStarFinder(fwhm=3.0, threshold=5.0 * std, sharplo=0.2, sharphi=1.0)
     sources = daofind(image_data - median)
 
     if sources is None or len(sources) == 0:
         raise ValueError("No stars found for FWHM estimation")
 
     # Sort by brightness and take the n_stars brightest
-    sources.sort('peak', reverse=True)
-    bright_sources = sources[:min(n_stars, len(sources))]
+    sources.sort("peak", reverse=True)
+    bright_sources = sources[: min(n_stars, len(sources))]
 
     fwhm_measurements = []
     fit_success = []
 
     # Fit 2D Gaussian to each star
     for source in bright_sources:
-        x_center, y_center = source['xcentroid'], source['ycentroid']
+        x_center, y_center = source["xcentroid"], source["ycentroid"]
 
         # Extract postage stamp around star
         size = int(10)  # Size of region to fit
@@ -101,14 +98,18 @@ def estimate_fwhm(image_data, n_stars=10):
         y_min, y_max = int(y_center - size), int(y_center + size)
 
         # Check bounds
-        if (x_min < 0 or x_max >= image_data.shape[1] or
-                y_min < 0 or y_max >= image_data.shape[0]):
+        if (
+            x_min < 0
+            or x_max >= image_data.shape[1]
+            or y_min < 0
+            or y_max >= image_data.shape[0]
+        ):
             continue
 
         star_data = image_data[y_min:y_max, x_min:x_max]
 
         # Create coordinate grid
-        y, x = np.mgrid[:star_data.shape[0], :star_data.shape[1]]
+        y, x = np.mgrid[: star_data.shape[0], : star_data.shape[1]]
 
         # Initial guess for Gaussian parameters
         amplitude = star_data.max() - star_data.min()
@@ -117,8 +118,13 @@ def estimate_fwhm(image_data, n_stars=10):
         sigma = 2.0
 
         # Create and fit 2D Gaussian model
-        g_init = models.Gaussian2D(amplitude=amplitude, x_mean=x_mean, y_mean=y_mean,
-                                   x_stddev=sigma, y_stddev=sigma)
+        g_init = models.Gaussian2D(
+            amplitude=amplitude,
+            x_mean=x_mean,
+            y_mean=y_mean,
+            x_stddev=sigma,
+            y_stddev=sigma,
+        )
         fit_g = fitting.LevMarLSQFitter()
 
         try:
@@ -135,7 +141,7 @@ def estimate_fwhm(image_data, n_stars=10):
             else:
                 fit_success.append(False)
 
-        except Exception as e:
+        except Exception:
             fit_success.append(False)
             continue
 
@@ -146,14 +152,14 @@ def estimate_fwhm(image_data, n_stars=10):
     fwhm_measurements = np.array(fwhm_measurements)
     median_fwhm = np.median(fwhm_measurements)
     stats = {
-        'median': median_fwhm,
-        'mean': np.mean(fwhm_measurements),
-        'std': np.std(fwhm_measurements),
-        'min': np.min(fwhm_measurements),
-        'max': np.max(fwhm_measurements),
-        'n_measured': len(fwhm_measurements),
-        'n_attempted': len(bright_sources),
-        'success_rate': sum(fit_success) / len(fit_success)
+        "median": median_fwhm,
+        "mean": np.mean(fwhm_measurements),
+        "std": np.std(fwhm_measurements),
+        "min": np.min(fwhm_measurements),
+        "max": np.max(fwhm_measurements),
+        "n_measured": len(fwhm_measurements),
+        "n_attempted": len(bright_sources),
+        "success_rate": sum(fit_success) / len(fit_success),
     }
 
     return median_fwhm, stats
@@ -163,20 +169,18 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     """
     Find stars in the image using DAOStarFinder with enhanced sensitivity and edge handling
 
-    Parameters:
-    -----------
+    Parameters
+    ----------
     image_data : numpy.ndarray
         The 2D image array
-    fwhm : float
-        Expected FWHM of the stars
     threshold : float, optional
         Detection threshold in sigma above background. If None, calculated adaptively.
     edge_buffer : int
         Number of pixels to exclude from the edges
 
-    Returns:
-    --------
-    sources : Table
+    Returns
+    -------
+    astropy.table.Table
         Table of detected sources
     """
     # Get image dimensions
@@ -205,10 +209,15 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     box_size = min(box_size, nx // 4, ny // 4)
 
     try:
-        bkg = Background2D(image_data, box_size, filter_size=3,
-                           sigma_clip=sigma_clip, bkg_estimator=bkg_estimator)
+        bkg = Background2D(
+            image_data,
+            box_size,
+            filter_size=3,
+            sigma_clip=sigma_clip,
+            bkg_estimator=bkg_estimator,
+        )
         image_subtract = image_data - bkg.background
-    except Exception as e:
+    except Exception:
         mean, median, std = sigma_clipped_stats(image_data, sigma=3.0)
         image_subtract = image_data - median
 
@@ -226,25 +235,30 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
         threshold = base_threshold * (1.0 + 1.0 / dynamic_range)
 
     # Find sources with more sensitive parameters
-    daofind = DAOStarFinder(fwhm=fwhm,
-                            threshold=threshold * std,
-                            sharplo=0.1, sharphi=2.0,
-                            roundlo=-1.0, roundhi=1.0,
-                            peakmax=None)
+    daofind = DAOStarFinder(
+        fwhm=fwhm,
+        threshold=threshold * std,
+        sharplo=0.1,
+        sharphi=2.0,
+        roundlo=-1.0,
+        roundhi=1.0,
+        peakmax=None,
+    )
 
     sources = daofind(image_subtract)
-
-
-
 
     if sources is None:
         # Reduce threshold
         # Find sources with more sensitive parameters
-        daofind = DAOStarFinder(fwhm=fwhm,
-                                threshold=threshold/2 * std,
-                                sharplo=0.1, sharphi=2.0,
-                                roundlo=-1.0, roundhi=1.0,
-                                peakmax=None)
+        daofind = DAOStarFinder(
+            fwhm=fwhm,
+            threshold=threshold / 2 * std,
+            sharplo=0.1,
+            sharphi=2.0,
+            roundlo=-1.0,
+            roundhi=1.0,
+            peakmax=None,
+        )
 
         sources = daofind(image_subtract)
         if sources is None:
@@ -255,16 +269,18 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     # Filter out edge sources and apply other criteria
     good_sources = sources[
         # Remove sources near edges
-        (sources['xcentroid'] > edge_buffer) &
-        (sources['xcentroid'] < nx - edge_buffer) &
-        (sources['ycentroid'] > edge_buffer) &
-        (sources['ycentroid'] < ny - edge_buffer) &
+        (sources["xcentroid"] > edge_buffer)
+        & (sources["xcentroid"] < nx - edge_buffer)
+        & (sources["ycentroid"] > edge_buffer)
+        & (sources["ycentroid"] < ny - edge_buffer)
+        &
         # Other filters
-        (sources['peak'] > np.percentile(sources['peak'], 1)) &
-        (sources['sharpness'] > 0.1) &
+        (sources["peak"] > np.percentile(sources["peak"], 1))
+        & (sources["sharpness"] > 0.1)
+        &
         # SNR filter
-        (sources['peak'] / std > min_snr)  # SNR-based filtering
-        ]
+        (sources["peak"] / std > min_snr)  # SNR-based filtering
+    ]
 
     def remove_close_sources(sources, min_separation):
         """
@@ -283,7 +299,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
             Filtered source catalog
         """
         # Get positions
-        positions = np.column_stack([sources['xcentroid'], sources['ycentroid']])
+        positions = np.column_stack([sources["xcentroid"], sources["ycentroid"]])
 
         # Calculate all pairwise distances
         distances = squareform(pdist(positions))
@@ -297,16 +313,15 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
         # Keep only sources that aren't too close
         clean_sources = sources[~too_close]
 
-
         return clean_sources
 
     # Deblend with larger minimum separation
-    clean_sources = remove_close_sources(good_sources, min_separation=1.*fwhm)
+    clean_sources = remove_close_sources(good_sources, min_separation=1.0 * fwhm)
     # Remove outliers
     clean_sources = clean_morphology_params(good_sources, sigma=3.0)
     # Sort by brightness and take the n_stars brightest
-    clean_sources.sort('peak', reverse=True)
-    bright_sources = clean_sources[:min(10, len(clean_sources))]
+    clean_sources.sort("peak", reverse=True)
+    bright_sources = clean_sources[: min(10, len(clean_sources))]
     return bright_sources
 
 
@@ -314,18 +329,18 @@ def extract_star_psfs(image_data, sources, size=25):
     """
     Extract PSF stars from the image
 
-    Parameters:
-    -----------
+    Parameters
+    ----------
     image_data : numpy.ndarray
         The 2D image array
-    sources : Table
+    sources : astropy.table.Table
         Table of detected sources
     size : int
         Size of the PSF stamp in pixels
 
-    Returns:
-    --------
-    stars : StarCutout
+    Returns
+    -------
+    photutils.psf.StarCutout
         Extracted star cutouts
     """
     # Filter out sources too close to the edges
@@ -334,8 +349,8 @@ def extract_star_psfs(image_data, sources, size=25):
 
     # DAOStarFinder returns 'xcentroid' and 'ycentroid', but extract_stars needs 'x' and 'y'
     try:
-        sources.rename_column('xcentroid', 'x')
-        sources.rename_column('ycentroid', 'y')
+        sources.rename_column("xcentroid", "x")
+        sources.rename_column("ycentroid", "y")
     except KeyError as e:
         if "Column xcentroid does not exist" in str(e):
             pass
@@ -344,12 +359,12 @@ def extract_star_psfs(image_data, sources, size=25):
     print(sources.columns)
     # Filter sources
     good_sources = sources[
-        (sources['x'] > edge_margin) &
-        (sources['x'] < x_max - edge_margin) &
-        (sources['y'] > edge_margin) &
-        (sources['y'] < y_max - edge_margin)
-        ]
-    good_sources.sort('mag', reverse=True)
+        (sources["x"] > edge_margin)
+        & (sources["x"] < x_max - edge_margin)
+        & (sources["y"] > edge_margin)
+        & (sources["y"] < y_max - edge_margin)
+    ]
+    good_sources.sort("mag", reverse=True)
     ny, nx = image_data.shape
     half_size = size // 2
     if len(good_sources) == 0:
@@ -358,9 +373,9 @@ def extract_star_psfs(image_data, sources, size=25):
     nddata = NDData(data=image_data)
     valid_sources = []
     source_subset = good_sources[:1000].as_array()
-    for i,row in enumerate(source_subset):
-        x = row[1]#['xcentroid']
-        y = row[2]#['ycentroid']
+    for i, row in enumerate(source_subset):
+        x = row[1]  # ['xcentroid']
+        y = row[2]  # ['ycentroid']
 
         # Integer pixel bounds for the cutout
         x0 = int(x) - half_size
@@ -380,13 +395,15 @@ def extract_star_psfs(image_data, sources, size=25):
         n_valid = np.count_nonzero(np.isfinite(cutout))
         if (n_valid / cutout.size) >= 0.5:
             valid_sources.append(i)
-    #try:
+    # try:
     stars = extract_stars(nddata, good_sources[valid_sources], size=size)
     if len(stars) == 0:
         raise ValueError("No valid stars were extracted")
     return stars
     # except Exception as e:
     #     raise Exception(f"Error extracting stars: {str(e)}")
+
+
 class NonCenteringEPSFBuilder(EPSFBuilder):
     def _recenter_stars(self, stars):
         """
@@ -394,22 +411,24 @@ class NonCenteringEPSFBuilder(EPSFBuilder):
         Just return the stars as they are.
         """
         return stars
+
+
 def build_psf_model(stars, oversampling=1, maxiters=10):
     """
     Build an effective PSF (ePSF) model from extracted stars
 
-    Parameters:
-    -----------
-    stars : StarCutout
+    Parameters
+    ----------
+    stars : photutils.psf.StarCutout
         Extracted star cutouts
     oversampling : int
         Oversampling factor for the ePSF
-    maxiters: int
+    maxiters : int
         Maximum number of iterations
 
-    Returns:
-    --------
-    epsf : EPSFModel
+    Returns
+    -------
+    photutils.psf.EPSFModel
         The effective PSF model
     """
     epsf_builder = EPSFBuilder(
@@ -418,35 +437,38 @@ def build_psf_model(stars, oversampling=1, maxiters=10):
         smoothing_kernel=None,  # gives best results
         center_accuracy=1e-6,  # Tighter centering
         recentering_maxiters=20,  # More iterations for centering
-        progress_bar=False
+        progress_bar=False,
     )
     epsf, fitted_stars = epsf_builder(stars)
     return epsf
 
-def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=25, maxiters=10, edge_buffer=20):
+
+def calculate_psf(
+    image_data, sources=None, threshold=5.0, psf_size=25, maxiters=10, edge_buffer=20
+):
     """
     Main function to calculate PSF from an astronomical image
 
-    Parameters:
-    -----------
-    image_data : np.ndarray
+    Parameters
+    ----------
+    image_data : numpy.ndarray
         Image data as a numpy array
-    sources: pd.DataFrame
+    sources : astropy.table.Table, optional
         Table of detected sources (result of find_stars)
-    fwhm : float
-        Expected FWHM of the stars
-    threshold : float
+    threshold : float, optional
         Detection threshold in sigma above background
-    psf_size : int
+    psf_size : int, optional
         Size of the PSF stamp in pixels
-    maxiters: int
+    edge_buffer : int, optional
+        Number of pixels to exclude from edges
+    maxiters : int, optional
         Maximum number of iterations
 
-    Returns:
-    --------
-    epsf : EPSFModel
+    Returns
+    -------
+    epsf : photutils.psf.EPSFModel
         The effective PSF model
-    sources : Table
+    sources : astropy.table.Table
         Table of detected sources
     """
     if sources is None:
@@ -460,6 +482,7 @@ def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=25, maxiters
     epsf = build_psf_model(stars, maxiters=maxiters)
 
     return epsf, sources
+
 
 def plot_psf(image_data, epsf, save_path=None):
     """
@@ -479,29 +502,29 @@ def plot_psf(image_data, epsf, save_path=None):
     fig, axs = plt.subplots(2, 2, figsize=(15, 10))  # 2 rows, 2 columns
 
     # First plot: Original image
-    im = axs[0, 0].imshow(image_data, origin='lower', cmap='viridis')
-    axs[0, 0].set_title('Original Image')
-    axs[0, 0].axis('equal')
+    im = axs[0, 0].imshow(image_data, origin="lower", cmap="viridis")
+    axs[0, 0].set_title("Original Image")
+    axs[0, 0].axis("equal")
     fig.colorbar(im, ax=axs[0, 0], fraction=0.046, pad=0.04)
 
     # Second plot: 2D PSF model
-    im = axs[0, 1].imshow(epsf.data, origin='lower', cmap='viridis')
-    axs[0, 1].set_title('2D PSF Model')
-    axs[0, 1].axis('equal')
+    im = axs[0, 1].imshow(epsf.data, origin="lower", cmap="viridis")
+    axs[0, 1].set_title("2D PSF Model")
+    axs[0, 1].axis("equal")
     fig.colorbar(im, ax=axs[0, 1], fraction=0.046, pad=0.04)
 
     # Third plot: X cross-section
     center_y, center_x = epsf.data.shape[0] // 2, epsf.data.shape[1] // 2
     axs[1, 0].plot(epsf.data[center_y, :])
-    axs[1, 0].set_title('X Cross-section')
-    axs[1, 0].set_xlabel('Pixel')
-    axs[1, 0].set_ylabel('Intensity')
+    axs[1, 0].set_title("X Cross-section")
+    axs[1, 0].set_xlabel("Pixel")
+    axs[1, 0].set_ylabel("Intensity")
 
     # Fourth plot: Y cross-section
     axs[1, 1].plot(epsf.data[:, center_x])
-    axs[1, 1].set_title('Y Cross-section')
-    axs[1, 1].set_xlabel('Pixel')
-    axs[1, 1].set_ylabel('Intensity')
+    axs[1, 1].set_title("Y Cross-section")
+    axs[1, 1].set_xlabel("Pixel")
+    axs[1, 1].set_ylabel("Intensity")
 
     plt.tight_layout()
 
@@ -510,7 +533,10 @@ def plot_psf(image_data, epsf, save_path=None):
     else:
         plt.show()
 
-def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20, psf_size=25):
+
+def create_epsf(
+    image, sources=None, save_path=None, maxiters=10, edge_buffer=20, psf_size=25
+):
     """
     Create an effective PSF model from an astronomical image
     Args:
@@ -520,11 +546,16 @@ def create_epsf(image, sources=None, save_path=None, maxiters=10, edge_buffer=20
     Returns:
 
     """
-    epsf, sources = calculate_psf(image, sources=sources, maxiters=maxiters, edge_buffer=edge_buffer, psf_size=psf_size)
+    epsf, sources = calculate_psf(
+        image,
+        sources=sources,
+        maxiters=maxiters,
+        edge_buffer=edge_buffer,
+        psf_size=psf_size,
+    )
 
     # Plot the PSF model
     if save_path:
         plot_psf(image, epsf, save_path=save_path)
 
     return epsf.data, sources
-

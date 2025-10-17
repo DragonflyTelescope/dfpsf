@@ -4,49 +4,47 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 import os
 import sys
-sys.path.insert(0, os.path.abspath('../../src'))  # or wherever your code lives
+
+sys.path.insert(0, os.path.abspath("../../src"))  # or wherever your code lives
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = 'df-psf'
-copyright = '2025, Carter Lee Rhea'
-author = 'Carter Lee Rhea'
-release = 'v0.0.0'
+project = "df-psf"
+copyright = "2025, Carter Lee Rhea"
+author = "Carter Lee Rhea"
+release = "v0.0.0"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
 # Extensions
 extensions = [
-    'sphinx.ext.autodoc',
-    'sphinx.ext.napoleon',
-    'sphinx.ext.viewcode',
-    'sphinx.ext.mathjax',
-    'sphinx_autodoc_typehints',
-    'nbsphinx',
-    'myst_parser',
+    "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.viewcode",
+    "sphinx.ext.mathjax",
+    "sphinx_autodoc_typehints",
+    "nbsphinx",
+    "myst_parser",
 ]
 
 # Theme
-#html_theme = 'sphinx_rtd_theme'
-html_theme = 'furo'
+# html_theme = 'sphinx_rtd_theme'
+html_theme = "furo"
 html_theme_options = {
-    "font_family": "'Roboto', sans-serif",
-    "font_size": "1.0em",
-    "headings_font_family": "'Montserrat', sans-serif",
-    "code_font_family": "'Fira Code', monospace",
-    "code_font_size": "0.9em",
+    # Furo theme options: https://pradyunsg.me/furo/customisation/
+    "sidebar_hide_name": False,
 }
 # AutoDoc settings
-autodoc_member_order = 'bysource'  # 'alphabetical', 'groupwise', or 'bysource'
+autodoc_member_order = "bysource"  # 'alphabetical', 'groupwise', or 'bysource'
 autodoc_default_options = {
-    'members': True,
-    'member-order': 'bysource',
-    'special-members': '__init__',
-    'undoc-members': True,
-    'exclude-members': '__weakref__',
-    'show-inheritance': True,
+    "members": True,
+    "member-order": "bysource",
+    "special-members": "__init__",
+    "undoc-members": True,
+    "exclude-members": "__weakref__",
+    "show-inheritance": True,
 }
 
 # Napoleon settings (for Google/NumPy style docstrings)
@@ -69,14 +67,14 @@ napoleon_attr_annotations = True
 autosummary_generate = True  # Generate stub pages for each entry in autosummary
 
 # For Jupyter notebooks
-nbsphinx_execute = 'auto'  # Execute notebooks during build
+nbsphinx_execute = "auto"  # Execute notebooks during build
 nbsphinx_allow_errors = True
 # Add any paths that contain templates
-templates_path = ['_templates']
+templates_path = ["_templates"]
 # Add any paths that contain images to be included in the docs
-html_static_path = ['_static', 'images']
+html_static_path = ["_static", "images"]
 # List of patterns to exclude
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 # Source file suffix
-source_suffix = ['.rst', '.md']
+source_suffix = [".rst", ".md"]
