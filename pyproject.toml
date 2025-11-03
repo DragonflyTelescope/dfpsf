@@ -49,4 +49,5 @@ docs = [
   "ipykernel>=6.0.0",
   "matplotlib>=3.4.0",
   "sphinx-copybutton==0.5.2"
+  "sphinx_autodoc_typehints"
 ]
