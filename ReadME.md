@@ -4,8 +4,9 @@
 
 `dfpsf` is a Python package for performing PSF matching using the Stochastic Gradient Langevin Dynamics (SGLD) algorithm. The primary use-case envisaged is the matching of two point spread functions (PSFs) in astronomical imaging; the code will find the optimal convolutional kernels that minimize the difference between the two PSFs. Mathematically, we can formulate this problem as trying to solve the following equation:
 
-
-$$ PSF_1 \otimes K_1 = PSF_2 \otimes K_2 $$,
+```math
+PSF_1 \otimes K_1 = PSF_2 \otimes K_2
+```
 
 where we are solving for $K_1$ and $K_2$ such that they are as small as possible while minimizing the difference between the convolutions. To do this, we parametrize the solutions as linear combinations of Gaussian basis functions and solve a minimization problem using SGLD. This implementation has been developed using `PyTorch` in order to reduce computational costs and allow for GPU acceleration. For information on the algorithm behind this code, please see our [paper]().
 
