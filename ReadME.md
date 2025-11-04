@@ -80,5 +80,22 @@ from dfpsf.singleKernel.matchingPSF_single import optimize_psf_langevin
 best_params, _ = optimize_psf_langevin(source_psf, target_psf, cen=source_psf.shape[1] / 2, n_steps=2000, device='cuda')
 ```
 
+## Testing
+
+The package includes comprehensive unit and integration tests that are automatically run via GitHub Actions on every push and pull request. To run the tests locally:
+
+```bash
+# Run all tests
+pytest
+
+# Run only unit tests
+pytest tests/unit
+
+# Run only integration tests
+pytest tests/integration
+```
+
+**CI Pipeline:** Unit tests run first with coverage checking (minimum 80%). If they pass, integration tests are then executed. Integration tests are based on the toy problems in the `demo/` directory.
+
 ## AI Disclaimer
 We used `Claude.ai` to help generate the unit tests. However, all the source code was written by us.

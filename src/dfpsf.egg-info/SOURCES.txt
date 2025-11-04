@@ -5,6 +5,7 @@ src/dfpsf/create_epsf.py
 src/dfpsf/logger.py
 src/dfpsf/loss.py
 src/dfpsf/lossTracker.py
+src/dfpsf/optimize.py
 src/dfpsf/utils.py
 src/dfpsf.egg-info/PKG-INFO
 src/dfpsf.egg-info/SOURCES.txt

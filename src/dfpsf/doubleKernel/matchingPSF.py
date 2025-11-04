@@ -3,7 +3,7 @@ import torch
 import numpy as np
 import random
 from dfpsf.lossTracker import LossTracker
-import numpy_typing as npt
+import numpy.typing as npt
 from dfpsf.utils import (
     fit_multimodal_gaussian_to_psf,
     torch_simple_fit_gaussian,
@@ -131,10 +131,10 @@ class LangevinOptimizer:
             }
 
         # Precompute constant values
-        self.img_variance = torch.var(self.psf2)
+        self.img_variance: torch.Tensor = torch.var(self.psf2)
         self.n_pixels = torch.numel(self.psf1)
 
-    def initialize_parameters(self):
+    def initialize_parameters(self) -> torch.Tensor:
         """
         Initialize the parameters to a simple Gaussian distribution with no ellipticity
 
@@ -231,7 +231,7 @@ class LangevinOptimizer:
             self.bounds["sig_k2"] = (self.bounds["sig_k2"][0], sig2)
         return params
 
-    def apply_bounds(self, params):
+    def apply_bounds(self, params: torch.Tensor):
         """
         Apply constraints:
         1. position angle must be within 360 degrees
@@ -324,7 +324,7 @@ class LangevinOptimizer:
         params = torch.stack(constrained_params)
         return params
 
-    def get_temperature(self, step, cycle_length=None):
+    def get_temperature(self, step, cycle_length=None) -> float:
         """
         Calculate temperature using cosine annealing for Langevin dynamics
 
@@ -378,7 +378,7 @@ class LangevinOptimizer:
         )
         # Initialization
         best_loss = float("inf")
-        best_params = None
+        best_params = params.clone()
         recovery_threshold = 1.5  # if loss is 50% higher than best, reset
         steps_since_best = 0
         max_steps_recovery = 100  # wait this many steps before trying recovery
@@ -417,7 +417,7 @@ class LangevinOptimizer:
 
             # Momentum
             with torch.no_grad():
-                G = self.G_alpha * G + (1 - self.G_alpha) * (params.grad**2)
+                g = self.G_alpha * G + (1 - self.G_alpha) * (params.grad**2)
                 # Calculate precondition matrix (diagonal approximation)
                 preconditioner = (1.0 / (torch.sqrt(G) + EPSILON)).to(
                     device=self.device
@@ -537,15 +537,13 @@ def optimize_psf_langevin(
     best_loss : float
         Final loss value corresponding to the best parameters.
     """
+    if cen is None:
+        cen = max(psf1.shape[0], psf2.shape[0]) // 2
     # Make sure the input PSFs are torch tensors
     if type(psf1) is not torch.Tensor:
         psf1 = torch.from_numpy(psf1).to(device=device, dtype=torch.float64)
     if type(psf2) is not torch.Tensor:
         psf2 = torch.from_numpy(psf2).to(device=device, dtype=torch.float64)
-    if cen is None:
-        # Center should be half the size (minus 0.5 for 0-indexing)
-        cen = max(psf1.shape[0], psf2.shape[0]) // 2
-        # Set seed for reproducibility if provided
     if seed is not None:
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)

@@ -18,6 +18,11 @@ Requires-Dist: tqdm>=4.67.1
 Requires-Dist: photutils>=2.0.2
 Requires-Dist: matplotlib>=3.10.1
 Requires-Dist: astroscrappy>=1.2.0
+Requires-Dist: cmcrameri>=1.9
+Requires-Dist: psutil>=5.1.0
+Requires-Dist: emcee
+Requires-Dist: tqdm
+Requires-Dist: pandas>=2.2.2
 Provides-Extra: docs
 Requires-Dist: sphinx>=5.0.0; extra == "docs"
 Requires-Dist: sphinx-rtd-theme>=1.0.0; extra == "docs"
@@ -26,3 +31,4 @@ Requires-Dist: nbsphinx>=0.8.9; extra == "docs"
 Requires-Dist: ipykernel>=6.0.0; extra == "docs"
 Requires-Dist: matplotlib>=3.4.0; extra == "docs"
 Requires-Dist: sphinx-copybutton==0.5.2; extra == "docs"
+Requires-Dist: sphinx_autodoc_typehints; extra == "docs"
