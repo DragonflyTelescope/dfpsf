@@ -1,0 +1,544 @@
+
+<!DOCTYPE html>
+<html class="no-js" lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    
+    <meta name="docsearch:name" content="dfpsf" />
+    <meta name="docsearch:package_type" content="" />
+    <meta name="docsearch:release" content="v0.0.0" />
+    <meta name="docsearch:version" content="" />
+    
+      <meta name="theme-color" content="#0DCAF0" />
+    
+    
+      <title>Toy Problem 5: &mdash; dfpsf v0.0.0 documentation</title>
+    
+    <link rel="canonical" href="notebooks/doubleKernel/toy5" />
+          <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/sphinx-nefertiti-default.min.css?v=0c1bdb5f" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/fonts/nunito/stylesheet.css?v=abf98f06" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/fonts/ubuntu-sans-mono/stylesheet.css?v=8616a587" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/pygments-dark.css?v=2de69186" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/pygments-light.css?v=970f37b1" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-icons.min.css?v=44730005" /><!-- add (1) -->
+          <link rel="stylesheet" type="text/css" href="../../_static/nbsphinx-code-cells.css?v=2aa19091" /><!-- add (1) -->
+        <link rel="index" title="Index" href="../../genindex.html" />
+        <link rel="search" title="Search" href="../../search.html" />
+        <link rel="top" title="dfpsf v0.0.0 documentation" href="#" />
+    <style>
+      :root {
+        --nftt-body-font-family: "Nunito", var(--nftt-font-sans-serif) !important;
+        --nftt-font-monospace: "Ubuntu Sans Mono", var(--nftt-font-family-monospace) !important;
+        --nftt-project-name-font: var(--nftt-body-font-family);
+        --nftt-documentation-font: var(--nftt-body-font-family);
+        --nftt-doc-headers-font: "Georgia", var(--nftt-documentation-font);}
+
+      h1 *,
+      h2 *,
+      h3 *,
+      h4 *,
+      h5 *,
+      h6 * {
+        font-size: inherit;
+      }
+
+      .light pre,
+      .dark pre {
+        line-height: var(--nftt-pre-line-height, 140%);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="back-to-top-container" class="position-fixed start-50 translate-middle-x">
+      <button id="back-to-top" type="button" class="d-none btn btn-neutral btn-sm shadow px-4" data-bs-toggle="button">Back to top</button>
+    </div>
+    <header id="snftt-nav-bar" class="navbar navbar-expand-xl navbar-dark nftt-navbar flex-column fixed-top">
+      <div class="skip-links container-fluid visually-hidden-focusable overflow-hidden justify-content-start flex-grow-1">
+        <div class="border-bottom mb-2 pb-2 w-100">
+          <a class="d-none d-md-inline-flex p-2 m-1" href="#sidebar-filter">Skip to index filter</a>
+          <a class="d-inline-flex p-2 m-1" href="#content">Skip to main content</a>
+        </div>
+      </div>
+      <nav class="container-xxl nftt-gutter flex-nowrap" aria-label="Main navigation">
+        <div class="nftt-navbar-toggler">
+          <button class="navbar-toggler p-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Toggle documentation navigation">
+            <i class="bi bi-list"></i>
+          </button>
+        </div>
+          <a href="../../index.html"
+             class="navbar-brand"
+          ><span class="brand-text">dfpsf</span><span class="brand-short-text">dfpsf</span></a>
+        
+        
+        <div class="d-flex d-xl-none">
+          <button class="navbar-toggler p-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#nfttSearch" aria-controls="nfttSearch" aria-label="Search">
+            <i class="bi bi-search"></i>
+          </button>
+          <button class="navbar-toggler p-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#nfttNavbar" aria-controls="nfttNavbar" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+        </div>
+        
+<div class="offcanvas-xl offcanvas-end flex-grow-1" tabindex="-1" id="nfttSearch" aria-labelledby="nfttSearchOffcanvasLabel" data-bs-scroll="true">
+  <div class="offcanvas-header px-4 pb-0">
+    <h5 class="offcanvas-title fw-bold" id="nfttSearchOffcanvasLabel">Search the documentation</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close" data-bs-target="#nfttSearch"></button>
+  </div>
+  <div class="offcanvas-body p-4 pt-0 p-xl-0 ps-xl-4">
+    <hr class="d-xl-none text-white-50">
+    <ul class="navbar-nav flex-row align-items-center flex-wrap ms-md-auto">
+      <li class="nav-item col-12 col-xl-auto">
+        <form id="nftt-search-form" action="../../search.html" method="get">
+          <div class="input-group">
+            <input type="text" name="q" class="form-control search-input" placeholder="Search" aria-label="Search" aria-describedby="button-search">
+            <input type="hidden" name="check_keywords" value="yes" />
+            <input type="hidden" name="area" value="default" />
+            <button class="btn btn-primary" type="submit" id="button-search" aria-label="Search"><i class="bi bi-search"></i></button>
+          </div>
+        </form>
+      </li>
+    </ul>
+  </div>
+</div>
+
+        <div class="offcanvas-xl offcanvas-end" tabindex="-1" id="nfttNavbar" aria-labelledby="nfttNavbarOffcanvasLabel" data-bs-scroll="true">
+          <div class="offcanvas-header px-4 pb-0">
+            <div class="offcanvas-title navbar-brand" id="nfttNavbarOffcanvasLabel"><span class="brand-short-text">dfpsf</span></div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close" data-bs-target="#nfttNavbar"></button>
+          </div>
+          <div class="offcanvas-body p-4 pt-0 p-xl-0 px-xl-3">
+            <hr class="d-xl-none text-white-50">
+            <ul class="navbar-nav flex-row align-items-center flex-wrap ms-lg-auto">
+              
+              
+              
+              
+              
+              <!-- lightdark-dropdown.html -->
+<li class="nav-item dropdown">
+  <a class="nav-link d-flex py-2 px-0 px-xl-2 dropdown-toggle align-items-center" id="snftt-luz" href="#" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="Change appearance">
+    <i class="bi bi-circle-half" data-snftt-luz-icon-active></i>
+    <span id="snftt-luz-text" class="d-xl-none ms-2">Change appearance</span>
+  </a>
+  <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="snftt-luz-text">
+    <li>
+      <h6 class="dropdown-header">Change appearance</h6>
+    </li>
+    <li>
+      <a class="dropdown-item d-flex align-items-center" data-snftt-luz="light" href="#" aria-pressed="false">
+        <span>
+          <i class="bi bi-sun" data-snftt-luz-icon="light"></i>
+        </span>
+        <span class="ms-3">Light</span>
+        <i class="bi bi-check ms-auto"></i>
+      </a>
+    </li>
+    <li>
+      <a class="dropdown-item d-flex align-items-center" data-snftt-luz="dark" href="#" aria-pressed="false">
+        <span>
+          <i class="bi bi-moon-stars" data-snftt-luz-icon="dark"></i>
+        </span>
+        <span class="ms-3">Dark</span>
+        <i class="bi bi-check ms-auto"></i>
+      </a>
+    </li>
+    <li>
+      <a class="dropdown-item current d-flex align-items-center" data-snftt-luz="default" href="#" aria-pressed="false">
+        <span>
+          <i class="bi bi-circle-half" data-snftt-luz-icon="default"></i>
+        </span>
+        <span class="ms-3">Automatic</span>
+        <i class="bi bi-check ms-auto"></i>
+      </a>
+    </li>
+  </ul>
+</li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+      
+    </header>
+
+    <div class="container-fluid flex-grow-1">
+      <div class="nftt-gutter nftt-page">
+        <aside class="nftt-sidebar ">
+          <div class="nftt-sidebar-content">
+            
+            <div class="title d-none d-xl-none">
+              <i class="bi bi-book"></i>&nbsp;&nbsp;<span>Index</span>
+            </div>
+            <div id="sidebar" tabindex="-1" class="offcanvas-xl offcanvas-start" aria-labelledby="nfttSidebarOffcanvasLabel">
+                <!-- sidebartemplate: "globaltoc.html" --><div class="offcanvas-header border-bottom">
+  <h5 class="offcanvas-title fw-bold" id="nfttSidebarOffcanvasLabel">
+    Index
+  </h5>
+  <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close" data-bs-target="#sidebar"></button>
+</div>
+
+<div class="offcanvas-body">
+  <nav class="toc" aria-label="Main menu">
+    <div class="mb-3 p-1 pb-4 border-bottom">
+      <input id="sidebar-filter" type="text" name="filter" class="form-control form-control-sm" placeholder="index filter" aria-label="index filter">
+    </div>
+    <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API Reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../psf_matching.html">psf_matching package</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../psf_matching.doubleKernel.html">psf_matching.doubleKernel package</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../psf_matching.singleKernel.html">psf_matching.singleKernel package</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../psf_matching.tiling.html">psf_matching.tiling package</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../demo1.html">Demo: Applying the algorithm to a cutout of real data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy1.html">Toy Problem 1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy1_noise.html">Toy Problem 1 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy2.html">Toy Problem 2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy2_noise.html">Toy Problem 2 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy3.html">Toy Problem 3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy3_noise.html">Toy Problem 3 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy4.html">Toy Problem 4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy4_noise.html">Toy Problem 4 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ePSF-Creation/Toy_paper.html">Toy Problem 4 with Noise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../singleKernel/toy1.html">Toy Problem 1:</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../singleKernel/toy2.html">Toy Problem 2:</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../singleKernel/toy3.html">Toy Problem 3:</a></li>
+</ul>
+</li>
+</ul>
+
+  </nav>
+  <template data-toggle-item-template>
+    <button class="btn btn-sm btn-link toctree-expand" type="button">
+      <i class="bi bi-caret-right"></i>
+      <span class="visually-hidden">Toggle menu contents</span>
+    </button>
+  </template>
+</div>
+            </div>
+            
+          </div>
+        </aside>
+        <article id="content" class="nftt-content" role="main">
+          <div>
+            <nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="../../index.html">Start</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Toy Problem 5:</li>
+  </ol>
+</nav>
+    <section id="Toy-Problem-5:">
+<h1>Toy Problem 5:<a class="headerlink" href="#Toy-Problem-5:" title="Link to this heading">¶</a></h1>
+<p>Here we will set up the case in which the first psf is puffed with some ellipticity and the other is the first non-puffed psf convolved with an elliptic kernel. The kernel for the puffier version should just be a point.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dfpsf.doubleKernel.matchingPSF</span><span class="w"> </span><span class="kn">import</span> <span class="n">optimize_psf_langevin</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dfpsf.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">twodgauss</span><span class="p">,</span> <span class="n">twodgauss_np</span><span class="p">,</span> <span class="n">convolve</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyplot</span> <span class="k">as</span> <span class="n">plt</span>
+</pre></div>
+</div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">size</span> <span class="o">=</span> <span class="mi">7</span>  <span class="c1"># size of psf image == 2 * size</span>
+<span class="n">psf1_init</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">twodgauss_np</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">k1</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">twodgauss_np</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mf">1.2</span><span class="p">,</span><span class="mf">0.8</span><span class="p">,</span><span class="o">-</span><span class="mi">45</span><span class="p">,</span><span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">psf1</span><span class="o">=</span> <span class="n">convolve</span><span class="p">(</span><span class="n">psf1_init</span><span class="p">,</span> <span class="n">k1</span><span class="p">)</span>
+<span class="n">psf2_init</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">twodgauss_np</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">k2</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">twodgauss_np</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mf">.3</span><span class="p">,</span><span class="mi">30</span><span class="p">,</span><span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">psf2</span><span class="o">=</span> <span class="n">convolve</span><span class="p">(</span><span class="n">psf2_init</span><span class="p">,</span> <span class="n">k2</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">&#39;PSF 1&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">&#39;PSF 2&#39;</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/carterrhea/Documents/psf-matching/src/psf_matching/matchingPSF.py:87: UserWarning: Using padding=&#39;same&#39; with even kernel lengths and odd dilation may require a zero-padded copy of the input be created (Triggered internally at /croot/pytorch-select_1730848721463/work/aten/src/ATen/native/Convolution.cpp:1031.)
+  conv = F.conv2d(image, kernel, padding=&#39;same&#39;).squeeze()
+</pre></div></div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../../_images/notebooks_doubleKernel_toy5_2_1.png" src="../../_images/notebooks_doubleKernel_toy5_2_1.png" />
+</div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">best_params</span> <span class="o">=</span> <span class="n">optimize_psf_langevin</span><span class="p">(</span><span class="n">psf1</span><span class="p">,</span> <span class="n">psf2</span><span class="p">,</span> <span class="n">n_steps</span><span class="o">=</span><span class="mi">10000</span><span class="p">)</span>
+<span class="n">s1</span><span class="p">,</span> <span class="n">o1</span><span class="p">,</span> <span class="n">dx_mc</span><span class="p">,</span> <span class="n">dy_mc</span><span class="p">,</span> <span class="n">sig1_mc</span><span class="p">,</span> <span class="n">q1_mc</span><span class="p">,</span> <span class="n">pa1_mc</span><span class="p">,</span><span class="n">sig2_mc</span><span class="p">,</span><span class="n">q2_mc</span><span class="p">,</span><span class="n">pa2_mc</span> <span class="o">=</span> <span class="n">best_params</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<br/></pre></div>
+</div>
+</div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/carterrhea/miniconda3/envs/PSF-Matching/lib/python3.12/site-packages/torch/functional.py:512: UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at /croot/pytorch-select_1730848721463/work/aten/src/ATen/native/TensorShape.cpp:3587.)
+  return _VF.meshgrid(tensors, **kwargs)  # type: ignore[attr-defined]
+/home/carterrhea/Documents/psf-matching/src/psf_matching/matchingPSF.py:349: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.clone().detach() or sourceTensor.clone().detach().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  cycle_step = torch.tensor(step % cycle_length)
+/home/carterrhea/miniconda3/envs/PSF-Matching/lib/python3.12/site-packages/torch/optim/lr_scheduler.py:156: UserWarning: The epoch parameter in `scheduler.step()` was not necessary and is being deprecated where possible. Please use `scheduler.step()` to step the scheduler. During the deprecation, if epoch is different from None, the closed form is used instead of the new chainable form, where available. Please open an issue if you are unable to replicate your use case: https://github.com/pytorch/pytorch/issues/new/choose.
+  warnings.warn(EPOCH_DEPRECATION_WARNING, UserWarning)
+</pre></div></div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+Step 0: Loss = 38.606983, Best = 38.606983
+Step 100: Loss = 30.248491, Best = 30.248491
+Step 200: Loss = 27.793344, Best = 27.793344
+Step 300: Loss = 25.456610, Best = 25.456610
+Step 400: Loss = 23.273483, Best = 23.273483
+Step 500: Loss = 21.172430, Best = 21.172430
+Step 600: Loss = 19.163265, Best = 19.163265
+Step 700: Loss = 17.321337, Best = 17.321337
+Step 800: Loss = 15.584678, Best = 15.584678
+Step 900: Loss = 13.940860, Best = 13.940860
+Step 1000: Loss = 12.346426, Best = 12.346426
+Step 1100: Loss = 10.878087, Best = 10.878087
+Step 1200: Loss = 9.502576, Best = 9.502576
+Step 1300: Loss = 8.299853, Best = 8.299853
+Step 1400: Loss = 7.142634, Best = 7.142634
+Step 1500: Loss = 6.100413, Best = 6.100413
+Step 1600: Loss = 5.231509, Best = 5.231509
+Step 1700: Loss = 4.437605, Best = 4.437605
+Step 1800: Loss = 3.704864, Best = 3.704864
+Step 1900: Loss = 3.041230, Best = 3.041230
+Step 2000: Loss = 2.474437, Best = 2.474437
+Step 2100: Loss = 2.043761, Best = 2.043761
+Step 2200: Loss = 1.657881, Best = 1.657881
+Step 2300: Loss = 1.323595, Best = 1.323595
+Step 2400: Loss = 1.027103, Best = 1.027103
+Step 2500: Loss = 0.785251, Best = 0.785251
+Step 2600: Loss = 0.618614, Best = 0.618614
+Step 2700: Loss = 0.487763, Best = 0.487763
+Step 2800: Loss = 0.391575, Best = 0.391575
+Step 2900: Loss = 0.299066, Best = 0.299066
+Step 3000: Loss = 0.226193, Best = 0.226193
+Step 3100: Loss = 0.190577, Best = 0.190577
+Step 3200: Loss = 0.168798, Best = 0.168798
+Step 3300: Loss = 0.154331, Best = 0.154331
+Step 3400: Loss = 0.148286, Best = 0.148286
+Step 3500: Loss = 0.144916, Best = 0.144813
+Step 3600: Loss = 0.142022, Best = 0.142022
+Step 3700: Loss = 0.140968, Best = 0.140857
+Step 3800: Loss = 0.139804, Best = 0.139804
+Step 3900: Loss = 0.137776, Best = 0.137764
+Step 4000: Loss = 0.135803, Best = 0.135803
+Step 4100: Loss = 0.134317, Best = 0.134317
+Step 4200: Loss = 0.133999, Best = 0.133615
+Step 4300: Loss = 0.132651, Best = 0.132651
+Step 4400: Loss = 0.131701, Best = 0.131566
+Step 4500: Loss = 0.130335, Best = 0.130281
+Step 4600: Loss = 0.129097, Best = 0.129086
+Step 4700: Loss = 0.128133, Best = 0.128133
+Step 4800: Loss = 0.127135, Best = 0.127135
+Step 4900: Loss = 0.126283, Best = 0.126229
+Step 5000: Loss = 0.125605, Best = 0.125605
+Step 5100: Loss = 0.124891, Best = 0.124692
+Step 5200: Loss = 0.124141, Best = 0.124112
+Step 5300: Loss = 0.123704, Best = 0.123619
+Step 5400: Loss = 0.122936, Best = 0.122936
+Step 5500: Loss = 0.122145, Best = 0.122145
+Step 5600: Loss = 0.121357, Best = 0.121357
+Step 5700: Loss = 0.120408, Best = 0.120408
+Step 5800: Loss = 0.120056, Best = 0.120048
+Step 5900: Loss = 0.119544, Best = 0.119535
+Step 6000: Loss = 0.119163, Best = 0.119095
+Step 6100: Loss = 0.119226, Best = 0.119088
+Step 6200: Loss = 0.118494, Best = 0.118494
+Step 6300: Loss = 0.118329, Best = 0.118234
+Step 6400: Loss = 0.117813, Best = 0.117813
+Step 6500: Loss = 0.117322, Best = 0.117322
+Step 6600: Loss = 0.117112, Best = 0.117044
+Step 6700: Loss = 0.116615, Best = 0.116615
+Step 6800: Loss = 0.116043, Best = 0.116043
+Step 6900: Loss = 0.115527, Best = 0.115500
+Step 7000: Loss = 0.114925, Best = 0.114899
+Step 7100: Loss = 0.114354, Best = 0.114354
+Step 7200: Loss = 0.113826, Best = 0.113820
+Step 7300: Loss = 0.113328, Best = 0.113291
+Step 7400: Loss = 0.112765, Best = 0.112765
+Step 7500: Loss = 0.111919, Best = 0.111893
+Step 7600: Loss = 0.111503, Best = 0.111503
+Step 7700: Loss = 0.110930, Best = 0.110930
+Step 7800: Loss = 0.110366, Best = 0.110360
+Step 7900: Loss = 0.109765, Best = 0.109762
+Step 8000: Loss = 0.108823, Best = 0.108823
+Step 8100: Loss = 0.108643, Best = 0.108498
+Step 8200: Loss = 0.108008, Best = 0.107910
+Step 8300: Loss = 0.107377, Best = 0.107246
+Step 8400: Loss = 0.106729, Best = 0.106729
+Step 8500: Loss = 0.106296, Best = 0.106296
+Step 8600: Loss = 0.105419, Best = 0.105382
+Step 8700: Loss = 0.105116, Best = 0.105061
+Step 8800: Loss = 0.104671, Best = 0.104671
+Step 8900: Loss = 0.103799, Best = 0.103799
+Step 9000: Loss = 0.102836, Best = 0.102836
+Step 9100: Loss = 0.102719, Best = 0.102690
+Step 9200: Loss = 0.102652, Best = 0.102256
+Step 9300: Loss = 0.102415, Best = 0.102123
+Step 9400: Loss = 0.101426, Best = 0.101426
+Step 9500: Loss = 0.100623, Best = 0.100623
+Step 9600: Loss = 0.100616, Best = 0.100319
+Step 9700: Loss = 0.099820, Best = 0.099746
+Step 9800: Loss = 0.099464, Best = 0.099464
+Step 9900: Loss = 0.099226, Best = 0.098973
+</pre></div></div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><br/><span></span><span class="n">kernel1</span> <span class="o">=</span> <span class="n">twodgauss</span><span class="p">(</span><span class="n">dx_mc</span><span class="p">,</span> <span class="n">dy_mc</span><span class="p">,</span> <span class="n">sig1_mc</span><span class="p">,</span> <span class="n">q1_mc</span><span class="p">,</span> <span class="n">pa1_mc</span><span class="p">,</span> <span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">)</span>
+<span class="n">kernel2</span> <span class="o">=</span> <span class="n">twodgauss</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">sig2_mc</span><span class="p">,</span> <span class="n">q2_mc</span><span class="p">,</span> <span class="n">pa2_mc</span><span class="p">,</span> <span class="n">cen</span><span class="o">=</span><span class="n">size</span><span class="p">)</span>
+<span class="n">best_fit1</span> <span class="o">=</span> <span class="n">s1</span> <span class="o">*</span> <span class="n">convolve</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">psf1</span><span class="p">),</span> <span class="n">kernel1</span><span class="p">)</span> <span class="o">+</span> <span class="n">o1</span>
+<span class="n">best_fit2</span> <span class="o">=</span> <span class="n">convolve</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">psf2</span><span class="p">),</span> <span class="n">kernel2</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/tmp/ipykernel_113102/3264407602.py:3: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.clone().detach() or sourceTensor.clone().detach().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  best_fit1 = s1 * convolve(torch.tensor(psf1), kernel1) + o1
+/tmp/ipykernel_113102/3264407602.py:4: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.clone().detach() or sourceTensor.clone().detach().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  best_fit2 = convolve(torch.tensor(psf2), kernel2)
+</pre></div></div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span><span class="mi">8</span><span class="p">))</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf1_init</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;PSF1 Original&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf2_init</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;PSF2 Original&quot;</span><span class="p">)</span>
+
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">k1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;K1&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">k2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;K2&quot;</span><span class="p">)</span>
+
+<span class="n">axs</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;PSF1&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">psf2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;PSF2&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">kernel1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Kernel 1&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">kernel2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Kernel 2&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">best_fit1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Convolution 1&quot;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">best_fit2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="s1">&#39;lower&#39;</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">&quot;Convolution 2&quot;</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../../_images/notebooks_doubleKernel_toy5_5_0.png" src="../../_images/notebooks_doubleKernel_toy5_5_0.png" />
+</div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><br/><span></span>
+</pre></div>
+</div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span>
+</pre></div>
+</div>
+</div>
+</section>
+
+</div>
+        </article>
+        <aside class="nftt-toc my-3">
+          
+        </aside>
+      </div>
+    </div>
+
+    <footer class="nftt-footer">
+      
+<nav id="paginator"></nav>
+
+      <div class="py-5 px-4 px-md-3">
+  <div class="container">
+    
+
+    <div class="row">
+      <div class="col-lg-12 text-center">
+        <a class="brand-text d-inline-flex align-items-center mb-2 text-decoration-none" href="/" aria-label="dfpsf">
+          <span class="fs-6 fw-bold">dfpsf</span>
+        </a>
+        
+          <ul class="list-unstyled small text-muted">
+            <li>2025, Carter Lee Rhea</li>
+          </ul>
+        
+        
+        <div class="built-with pt-2">
+          Built with <a href="http://sphinx-doc.org">Sphinx 8.1.3</a> and <a href="https://github.com/danirus/sphinx-nefertiti">Nefertiti 0.8.10</a>
+        </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+    </footer>
+    <script src="../../_static/documentation_options.js?v=8b92e751"></script>
+    <script src="../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/docs-versions.js?v=08b0cbfb"></script>
+    <script src="../../_static/sphinx-nefertiti.min.js?v=0d8c3777"></script>
+    <script src="../../_static/bootstrap.bundle.min.js?v=647f0dd8"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  </body>
+</html>
