@@ -1,4 +1,4 @@
-Welcome to Your Project's documentation!
+Welcome to dfpsf!
 ========================================
 
 Standard Point Spread Function (PSF) matching algorithms consider one image as the reference and aim to find a convolutional kernel such that, when applied to the reference image, the PSF of the reference and non-reference image will match.

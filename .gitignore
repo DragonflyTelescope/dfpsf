@@ -13,3 +13,4 @@ tests/**/*.png
 htmlcov
 *.png
 build/*
+docs/build/*
