@@ -18,6 +18,11 @@ Requires-Dist: tqdm>=4.67.1
 Requires-Dist: photutils>=2.0.2
 Requires-Dist: matplotlib>=3.10.1
 Requires-Dist: astroscrappy>=1.2.0
+Requires-Dist: cmcrameri>=1.9
+Requires-Dist: psutil>=5.1.0
+Requires-Dist: emcee
+Requires-Dist: tqdm
+Requires-Dist: pandas>=2.2.2
 Provides-Extra: docs
 Requires-Dist: sphinx>=5.0.0; extra == "docs"
 Requires-Dist: sphinx-rtd-theme>=1.0.0; extra == "docs"

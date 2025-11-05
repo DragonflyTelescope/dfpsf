@@ -4,7 +4,12 @@ data
 runs
 mothra
 demo/*fits
+demo/*.svg
+**/.ipynb_checkpoints
+**/.pytest_cache
 tests/**/*.png
 
 .coverage
 htmlcov
+*.png
+build/*
