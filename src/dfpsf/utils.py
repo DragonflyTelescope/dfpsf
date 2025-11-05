@@ -5,16 +5,18 @@ from torch.fft import fft2, ifft2, fftshift
 from scipy.optimize import differential_evolution
 from typing import Tuple
 
-__all__ = ["convolve",
-           "fit_gaussian_to_psf",
-           "fit_multimodal_gaussian_to_psf",
-           "get_device",
-           "twodgauss_grid",
-           "twodgauss",
-           "twodgauss_np",
-           "twodgauss_multimodal",
-           "twodgauss_multimodal_vectorized"
-           ]
+__all__ = [
+    "convolve",
+    "fit_gaussian_to_psf",
+    "fit_multimodal_gaussian_to_psf",
+    "get_device",
+    "twodgauss_grid",
+    "twodgauss",
+    "twodgauss_np",
+    "twodgauss_multimodal",
+    "twodgauss_multimodal_vectorized",
+]
+
 
 def get_device():
     """
@@ -35,8 +37,9 @@ def get_device():
         print("Falling back to CPU.")
         return torch.device("cpu")
 
-#@torch.jit.script
-def convolve(image:torch.Tensor, kernel:torch.Tensor) -> torch.Tensor:
+
+# @torch.jit.script
+def convolve(image: torch.Tensor, kernel: torch.Tensor) -> torch.Tensor:
     """
     Optimized 2D convolution that preserves flux and includes basic background subtraction
 
@@ -62,12 +65,13 @@ def convolve(image:torch.Tensor, kernel:torch.Tensor) -> torch.Tensor:
     kernel_4d = kernel_normalized.unsqueeze(0).unsqueeze(0)
     image_4d = image_no_bg.unsqueeze(0).unsqueeze(0)
     # Perform convolution
-    conv = F.conv2d(image_4d, kernel_4d, padding='same')
+    conv = F.conv2d(image_4d, kernel_4d, padding="same")
     # Apply flux correction
     flux_ratio = torch.sum(image_no_bg) / torch.sum(conv)
     result = conv.squeeze() * flux_ratio
     # Add background back
     return result + background
+
 
 def fit_gaussian_to_psf(psf, cen, device):
     """
@@ -91,8 +95,10 @@ def fit_gaussian_to_psf(psf, cen, device):
     # Normalize PSF
     psf_norm = psf / torch.sum(psf)
     # Create coordinate grids
-    y, x = torch.meshgrid(torch.arange(psf.shape[0], dtype=torch.float32, device=device),
-                          torch.arange(psf.shape[1], dtype=torch.float32, device=device))
+    y, x = torch.meshgrid(
+        torch.arange(psf.shape[0], dtype=torch.float32, device=device),
+        torch.arange(psf.shape[1], dtype=torch.float32, device=device),
+    )
     # Find centroid (dx, dy)
     x_mean = torch.sum(x * psf_norm)
     y_mean = torch.sum(y * psf_norm)
@@ -111,7 +117,7 @@ def fit_gaussian_to_psf(psf, cen, device):
     if pa < 0:
         pa += 360
     # Calculate semi-major and semi-minor axes
-    tmp = torch.sqrt(4 * mu_xy ** 2 + (mu_xx - mu_yy) ** 2)
+    tmp = torch.sqrt(4 * mu_xy**2 + (mu_xx - mu_yy) ** 2)
     sig_maj = torch.sqrt(0.5 * (mu_xx + mu_yy + tmp))
     sig_min = torch.sqrt(0.5 * (mu_xx + mu_yy - tmp))
     # Convert to sig and q parameters
@@ -127,8 +133,10 @@ def fit_gaussian_to_psf(psf, cen, device):
     return dx, dy, sig, q, pa
 
 
-#@torch.jit.script
-def twodgauss_grid(cen:float, device:str='cpu') -> Tuple[torch.Tensor, torch.Tensor]:
+# @torch.jit.script
+def twodgauss_grid(
+    cen: float, device: str = "cpu"
+) -> Tuple[torch.Tensor, torch.Tensor]:
     """
     Create a grid for Gaussian computation.
 
@@ -149,8 +157,16 @@ def twodgauss_grid(cen:float, device:str='cpu') -> Tuple[torch.Tensor, torch.Ten
     return x, y
 
 
-#@torch.jit.script
-def twodgauss(dx:torch.Tensor, dy:torch.Tensor, sig:torch.Tensor, q:torch.Tensor, pa:torch.Tensor, cen:float, device:str) -> torch.Tensor:
+# @torch.jit.script
+def twodgauss(
+    dx: torch.Tensor,
+    dy: torch.Tensor,
+    sig: torch.Tensor,
+    q: torch.Tensor,
+    pa: torch.Tensor,
+    cen: float,
+    device: str,
+) -> torch.Tensor:
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
 
@@ -187,9 +203,9 @@ def twodgauss(dx:torch.Tensor, dy:torch.Tensor, sig:torch.Tensor, q:torch.Tensor
     # Update position angle
     pa_rad = pa / 180.0 * torch.pi
     # Calculate coefficients
-    a = torch.cos(pa_rad) ** 2 / sigx ** 2 + torch.sin(pa_rad) ** 2 / sigy ** 2
-    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * torch.sin(pa_rad) * torch.cos(pa_rad)
-    c = torch.sin(pa_rad) ** 2 / sigx ** 2 + torch.cos(pa_rad) ** 2 / sigy ** 2
+    a = torch.cos(pa_rad) ** 2 / sigx**2 + torch.sin(pa_rad) ** 2 / sigy**2
+    b = 2 * (1 / sigx**2 - 1 / sigy**2) * torch.sin(pa_rad) * torch.cos(pa_rad)
+    c = torch.sin(pa_rad) ** 2 / sigx**2 + torch.cos(pa_rad) ** 2 / sigy**2
     # Apply main residual
     z = a * (X - x0) ** 2 + b * (X - x0) * (Y - y0) + c * (Y - y0) ** 2
     g = torch.exp(-0.5 * z)
@@ -198,7 +214,7 @@ def twodgauss(dx:torch.Tensor, dy:torch.Tensor, sig:torch.Tensor, q:torch.Tensor
     return g
 
 
-def twodgauss_grid_vectorized(cen, shape, device='cpu'):
+def twodgauss_grid_vectorized(cen, shape, device="cpu"):
     """
     Create a grid for Gaussian computation. Supports batch operations.
 
@@ -230,7 +246,10 @@ def twodgauss_grid_vectorized(cen, shape, device='cpu'):
 
     return x, y
 
-def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, cen: int, device: str):
+
+def twodgauss_vectorized(
+    dx: float, dy: float, sig: float, q: float, pa: float, cen: int, device: str
+):
     """
     Parameters
     ----------
@@ -250,7 +269,9 @@ def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, 
         Torch device
     """
     H, W = (dx.shape[0], dx.shape[0])  # Get image dimensions
-    X, Y = twodgauss_grid_vectorized(cen=cen, shape=(H, W), device=device)  # Create grid
+    X, Y = twodgauss_grid_vectorized(
+        cen=cen, shape=(H, W), device=device
+    )  # Create grid
 
     # Move all input tensors to the correct device
     dx = dx.to(device)
@@ -276,9 +297,9 @@ def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, 
     cos_pa = torch.cos(pa_rad)
     sin_pa = torch.sin(pa_rad)
 
-    a = (cos_pa ** 2) / (sigx ** 2) + (sin_pa ** 2) / (sigy ** 2)  # (H, W)
-    b = 2 * ((1 / sigx ** 2 - 1 / sigy ** 2) * sin_pa * cos_pa)  # (H, W)
-    c = (sin_pa ** 2) / (sigx ** 2) + (cos_pa ** 2) / (sigy ** 2)  # (H, W)
+    a = (cos_pa**2) / (sigx**2) + (sin_pa**2) / (sigy**2)  # (H, W)
+    b = 2 * ((1 / sigx**2 - 1 / sigy**2) * sin_pa * cos_pa)  # (H, W)
+    c = (sin_pa**2) / (sigx**2) + (cos_pa**2) / (sigy**2)  # (H, W)
 
     # Move coefficients to the correct device
     a = a.to(device).unsqueeze(-1).unsqueeze(-1)  # (H, W, 1, 1)
@@ -295,7 +316,9 @@ def twodgauss_vectorized(dx: float, dy: float, sig: float, q: float, pa: float, 
     return g  # Shape: (H, W, K, K)
 
 
-def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, device='cpu'):
+def twodgauss_multimodal_vectorized(
+    dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen, device="cpu"
+):
     """
     Create a batch of multimodal 2D Gaussian PSFs using multiple elliptical components.
 
@@ -329,16 +352,17 @@ def twodgauss_multimodal_vectorized(dx_list, dy_list, sig_list, q_list, pa_list,
     n_components = len(dx_list)
     normalized_weights = torch.cat(weight_list) / torch.sum(torch.cat(weight_list))
     # We'll get the shape from the first component
-    first_component = twodgauss_vectorized(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen,
-                                           device)
+    first_component = twodgauss_vectorized(
+        dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device
+    )
     multimodal_gaussian = torch.zeros_like(first_component)
     # Add each component weighted by its normalized weight
     for i in range(n_components):
-        component = twodgauss_vectorized(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen,
-                                         device)
+        component = twodgauss_vectorized(
+            dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device
+        )
         multimodal_gaussian += normalized_weights[i] * component
     return multimodal_gaussian
-
 
 
 def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int):
@@ -371,7 +395,7 @@ def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int
     """
     # Create coordinate grid centered on the Gaussian
     x = np.arange(0, cen * 2 + 1, dtype=np.float32)
-    y = x[:,np.newaxis]
+    y = x[:, np.newaxis]
 
     x0 = cen + dx
     y0 = cen + dy
@@ -383,9 +407,9 @@ def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int
     pa_rad = pa / 180.0 * np.pi  # Convert position angle to radians
 
     # Compute Gaussian parameters
-    a = np.cos(pa_rad) ** 2 / sigx ** 2 + np.sin(pa_rad) ** 2 / sigy ** 2
-    b = 2 * (1 / sigx ** 2 - 1 / sigy ** 2) * np.sin(pa_rad) * np.cos(pa_rad)
-    c = np.sin(pa_rad) ** 2 / sigx ** 2 + np.cos(pa_rad) ** 2 / sigy ** 2
+    a = np.cos(pa_rad) ** 2 / sigx**2 + np.sin(pa_rad) ** 2 / sigy**2
+    b = 2 * (1 / sigx**2 - 1 / sigy**2) * np.sin(pa_rad) * np.cos(pa_rad)
+    c = np.sin(pa_rad) ** 2 / sigx**2 + np.cos(pa_rad) ** 2 / sigy**2
 
     # Calculate the 2D Gaussian
     z = a * (x - x0) ** 2 + b * (x - x0) * (y - y0) + c * (y - y0) ** 2
@@ -396,10 +420,18 @@ def twodgauss_np(dx: float, dy: float, sig: float, q: float, pa: float, cen: int
 
     return g
 
-#@torch.jit.script
-def twodgauss_multimodal(dx_list: torch.Tensor, dy_list: torch.Tensor, sig_list: torch.Tensor,
-                        q_list: torch.Tensor, pa_list: torch.Tensor, weight_list: torch.Tensor,
-                        cen: float, device:str='cpu'):
+
+# @torch.jit.script
+def twodgauss_multimodal(
+    dx_list: torch.Tensor,
+    dy_list: torch.Tensor,
+    sig_list: torch.Tensor,
+    q_list: torch.Tensor,
+    pa_list: torch.Tensor,
+    weight_list: torch.Tensor,
+    cen: int | None,
+    device: str | torch.device = "cpu",
+):
     """
     Helper function to create a multimodal Gaussian PSF from individual component parameters.
 
@@ -445,16 +477,19 @@ def twodgauss_multimodal(dx_list: torch.Tensor, dy_list: torch.Tensor, sig_list:
 
     # Initialize the multimodal Gaussian as zeros
     # We'll get the shape from the first component
-    first_component = twodgauss(dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device)
+    first_component = twodgauss(
+        dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device
+    )
     multimodal_gaussian = torch.zeros_like(first_component)
 
     # Add each component weighted by its normalized weight
     for i in range(n_components):
-        component = twodgauss(dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device)
+        component = twodgauss(
+            dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device
+        )
         multimodal_gaussian += normalized_weights[i] * component
 
     return multimodal_gaussian
-
 
 
 def unpack_params(params: list, n_components: int):
@@ -475,14 +510,17 @@ def unpack_params(params: list, n_components: int):
 
     """
     dx_list = params[0:n_components]
-    dy_list = params[n_components:2*n_components]
-    sig_list = params[2*n_components:3*n_components]
-    q_list = params[3*n_components:4*n_components]
-    pa_list = params[4*n_components:5*n_components]
-    weight_list = params[5*n_components:6*n_components]
+    dy_list = params[n_components : 2 * n_components]
+    sig_list = params[2 * n_components : 3 * n_components]
+    q_list = params[3 * n_components : 4 * n_components]
+    pa_list = params[4 * n_components : 5 * n_components]
+    weight_list = params[5 * n_components : 6 * n_components]
     return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
 
-def loss_fn(params: list, observed_data: torch.Tensor, cen: int, n_components: int) -> float:
+
+def loss_fn(
+    params: list, observed_data: torch.Tensor, cen: int, n_components: int
+) -> float:
     """
     Loss function for differential evolution
 
@@ -502,7 +540,9 @@ def loss_fn(params: list, observed_data: torch.Tensor, cen: int, n_components: i
     Value of the loss function
 
     """
-    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(params, n_components)
+    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(
+        params, n_components
+    )
 
     # Convert everything to torch tensors of proper shape
     dx_list = torch.tensor(dx_list, dtype=torch.float32)
@@ -512,14 +552,16 @@ def loss_fn(params: list, observed_data: torch.Tensor, cen: int, n_components: i
     pa_list = torch.tensor(pa_list, dtype=torch.float32)
     weight_list = torch.tensor(weight_list, dtype=torch.float32)
     # Run the model
-    model = twodgauss_multimodal(dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen)
+    model = twodgauss_multimodal(
+        dx_list, dy_list, sig_list, q_list, pa_list, weight_list, cen
+    )
     # Compare to observed_data
-    #obs = torch.tensor(observed_data.astype(np.float32))
+    # obs = torch.tensor(observed_data.astype(np.float32))
     loss = torch.mean((model - observed_data) ** 2)
     return loss.item()
 
-def get_bounds(n_components: int) -> list:
 
+def get_bounds(n_components: int) -> list:
     """
     Set reasonable bounds for differential evolution algorithm
     Parameters
@@ -535,21 +577,27 @@ def get_bounds(n_components: int) -> list:
     bounds = []
 
     for _ in range(n_components):
-        bounds.append((-3.0, 3.0))      # dx
+        bounds.append((-3.0, 3.0))  # dx
     for _ in range(n_components):
-        bounds.append((-3.0, 3.0))      # dy
+        bounds.append((-3.0, 3.0))  # dy
     for _ in range(n_components):
-        bounds.append((0.1, 2.0))       # sigma
+        bounds.append((0.1, 2.0))  # sigma
     for _ in range(n_components):
-        bounds.append((0.2, 1.0))       # q (axis ratio)
+        bounds.append((0.2, 1.0))  # q (axis ratio)
     for _ in range(n_components):
-        bounds.append((0.0, 180.0))     # PA in degrees
+        bounds.append((0.0, 180.0))  # PA in degrees
     for _ in range(n_components):
-        bounds.append((0.01, 1.0))      # weight (raw, will get normalized)
+        bounds.append((0.01, 1.0))  # weight (raw, will get normalized)
 
     return bounds
 
-def fit_multimodal_gaussian_to_psf(psf: torch.tensor, cen: int, n_components:int=2, device:str='cpu'):
+
+def fit_multimodal_gaussian_to_psf(
+    psf: torch.tensor,
+    cen: int,
+    n_components: int = 2,
+    device: str | torch.device = "cpu",
+):
     """
     Fit a multimodal Gaussian to a PSF using sklearn's differential evolution algorithm
 
@@ -572,12 +620,12 @@ def fit_multimodal_gaussian_to_psf(psf: torch.tensor, cen: int, n_components:int
     """
     rng = np.random.default_rng(seed=42)
     bounds = get_bounds(n_components)
-    cen_sol = int((psf.shape[0]-1)/2)
+    cen_sol = int((psf.shape[0] - 1) / 2)
     result = differential_evolution(
         loss_fn,
         bounds=bounds,
         args=(psf, cen_sol, n_components),
-        strategy='best1bin',
+        strategy="best1bin",
         maxiter=20,
         popsize=30,
         mutation=(0.5, 1),
@@ -586,14 +634,18 @@ def fit_multimodal_gaussian_to_psf(psf: torch.tensor, cen: int, n_components:int
         polish=True,  # Refines with L-BFGS-B at the end
         disp=False,
         workers=1,
-        rng=rng
+        rng=rng,
     )
-    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(result.x, n_components)
-    sig_list = sig_list/5
+    dx_list, dy_list, sig_list, q_list, pa_list, weight_list = unpack_params(
+        result.x, n_components
+    )
+    sig_list = sig_list / 5
     return dx_list, dy_list, sig_list, q_list, pa_list, weight_list
 
 
-def deconvolve_psfs(psf1: torch.tensor, psf2: torch.tensor, regularization:float=1e-3):
+def deconvolve_psfs(
+    psf1: torch.tensor, psf2: torch.tensor, regularization: float = 1e-3
+):
     """
     Deconvolve PSF1 from PSF2 to get kernel K using a simple Wiener filter in Fourier space.
 
@@ -622,7 +674,9 @@ def deconvolve_psfs(psf1: torch.tensor, psf2: torch.tensor, regularization:float
     return kernel
 
 
-def torch_simple_fit_gaussian(kernel: torch.tensor, cen:str=None, max_iter:int=100):
+def torch_simple_fit_gaussian(
+    kernel: torch.tensor, cen: int | None = None, max_iter: int = 100
+) -> list[float]:
     """
     Simple PyTorch method to fit Gaussian parameters to a kernel.
 
@@ -665,17 +719,25 @@ def torch_simple_fit_gaussian(kernel: torch.tensor, cen:str=None, max_iter:int=1
         if gaussian.shape != kernel_normalized.shape:
             if gaussian.shape[0] > kernel_normalized.shape[0]:
                 diff0 = gaussian.shape[0] - kernel_normalized.shape[0]
-                gaussian = gaussian[diff0 // 2:diff0 // 2 + kernel_normalized.shape[0], :]
+                gaussian = gaussian[
+                    diff0 // 2 : diff0 // 2 + kernel_normalized.shape[0], :
+                ]
             if gaussian.shape[1] > kernel_normalized.shape[1]:
                 diff1 = gaussian.shape[1] - kernel_normalized.shape[1]
-                gaussian = gaussian[:, diff1 // 2:diff1 // 2 + kernel_normalized.shape[1]]
+                gaussian = gaussian[
+                    :, diff1 // 2 : diff1 // 2 + kernel_normalized.shape[1]
+                ]
 
             if kernel_normalized.shape[0] > gaussian.shape[0]:
                 diff0 = kernel_normalized.shape[0] - gaussian.shape[0]
-                kernel_normalized = kernel_normalized[diff0 // 2:diff0 // 2 + gaussian.shape[0], :]
+                kernel_normalized = kernel_normalized[
+                    diff0 // 2 : diff0 // 2 + gaussian.shape[0], :
+                ]
             if kernel_normalized.shape[1] > gaussian.shape[1]:
                 diff1 = kernel_normalized.shape[1] - gaussian.shape[1]
-                kernel_normalized = kernel_normalized[:, diff1 // 2:diff1 // 2 + gaussian.shape[1]]
+                kernel_normalized = kernel_normalized[
+                    :, diff1 // 2 : diff1 // 2 + gaussian.shape[1]
+                ]
 
         # Compute MSE loss
         loss = torch.sum((gaussian - kernel_normalized) ** 2)
@@ -693,10 +755,4 @@ def torch_simple_fit_gaussian(kernel: torch.tensor, cen:str=None, max_iter:int=1
             pa.clamp_(-90.0, 90.0)
 
     # Return parameters as dictionary
-    return [
-        dx.item(),
-        dy.item(),
-        sig.item()/2,
-        q.item(),
-        pa.item()
-    ]
+    return [dx.item(), dy.item(), sig.item() / 2, q.item(), pa.item()]
