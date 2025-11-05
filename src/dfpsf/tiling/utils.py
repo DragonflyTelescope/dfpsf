@@ -22,10 +22,7 @@ from dfpsf.logger import setup_logger
 import multiprocessing as mp
 
 DEVICE = "cpu"
-<<<<<<< HEAD
-=======
-KERNEL_SIZE = 3
->>>>>>> 69e0f4ae5052dfb144bdc995bce2da15bedf21f9
+
 setup_logger("log.log")
 logger = logging.getLogger(__name__)
 
@@ -62,10 +59,7 @@ def create_image_tiles(
     positions=None,
     grid_size=(3, 3),
     buffer_size=250,
-<<<<<<< HEAD
     kernel_size=7,
-=======
->>>>>>> 69e0f4ae5052dfb144bdc995bce2da15bedf21f9
 ):
     """
     Create cutouts from a FITS image at specific positions or in a grid pattern with a buffer zone around the edges.
