@@ -1,10 +1,9 @@
 import numpy as np
+from astropy.io import fits
+from astropy.nddata import NDData
 from astropy.stats import sigma_clipped_stats
 from photutils.detection import DAOStarFinder
-from photutils.psf import extract_stars
-from photutils.psf import EPSFBuilder
-from astropy.nddata import NDData
-from astropy.io import fits
+from photutils.psf import EPSFBuilder, extract_stars
 from scipy.spatial.distance import pdist, squareform
 
 
@@ -71,9 +70,9 @@ def estimate_fwhm(image_data, n_stars=10):
     dict
         Additional statistics about the FWHM distribution
     """
-    from astropy.stats import sigma_clipped_stats, gaussian_sigma_to_fwhm
-    from astropy.modeling import models, fitting
     import numpy as np
+    from astropy.modeling import fitting, models
+    from astropy.stats import gaussian_sigma_to_fwhm, sigma_clipped_stats
 
     # First find some stars using a rough initial FWHM guess
     mean, median, std = sigma_clipped_stats(image_data, sigma=3.0)
@@ -325,7 +324,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20):
     clean_sources = clean_morphology_params(good_sources, sigma=3.0)
     # Sort by brightness and take the n_stars brightest
     clean_sources.sort("peak", reverse=True)
-    bright_sources = clean_sources[: min(10, len(clean_sources))]
+    bright_sources = clean_sources[: min(25, len(clean_sources))]
     return bright_sources
 
 
