@@ -24,7 +24,7 @@
    "outputs": [],
    "source": [
     "from dfpsf.doubleKernel.matchingPSF import optimize_psf_langevin\n",
-    "from dfpsf.utils import twodgauss, twodgauss_np, convolve\n",
+    "from dfpsf.utils import twodgauss_np, convolve\n",
     "import torch\n",
     "from matplotlib import pyplot as plt\n",
     "import cmcrameri.cm as cmc\n",
