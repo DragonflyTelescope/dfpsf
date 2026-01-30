@@ -37,7 +37,6 @@ def test_estimate_rotation_angle_identity():
 
 def test_create_image_tiles_grid(tmp_path):
     image = np.random.rand(300, 300)
-    from astropy.wcs import WCS
     wcs = WCS(naxis=2)
     cutouts, positions = create_image_tiles(
         data=image, wcs=wcs, output_dir=tmp_path, output_prefix='test',
@@ -184,8 +183,8 @@ def test_process_all_tiles_basic(mock_cpu_count, mock_get_ctx, mock_epsf_wrapper
         assert psf2_dict[i] == f"PSF2_{i}"
 
     # Ensure correct args were created and used
-    expected_args = [(i, i % fake_cores) for i in range(num_tiles)]
-    actual_args = [call[0][0] for call in fake_pool.imap.call_args_list]
+    [(i, i % fake_cores) for i in range(num_tiles)]
+    [call[0][0] for call in fake_pool.imap.call_args_list]
     assert mock_cpu_count.call_count >= 1
 
 
@@ -220,7 +219,7 @@ def test_plot_pkc_runs(mock_convolve, mock_tight):
     mock_convolve.side_effect = lambda psf, kernel: psf * 0.9
 
     # Build 3x2 grid of MagicMock Axes objects
-    axs_grid = [[MagicMock(), MagicMock()],
+    [[MagicMock(), MagicMock()],
                 [MagicMock(), MagicMock()],
                 [MagicMock(), MagicMock()]]
 
@@ -235,7 +234,6 @@ def test_plot_pkc_runs(mock_convolve, mock_tight):
 @patch("dfpsf.tiling.utils.twodgauss_multimodal")
 def test_collect_params_mocked_gaussians(mock_gauss):
     num_tiles = 2
-    n_components = 2
     kernel_size = 5
     device = "cpu"
 

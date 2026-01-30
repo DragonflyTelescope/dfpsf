@@ -1,6 +1,5 @@
 import torch
 import pytest
-import numpy as np
 from dfpsf.singleKernel.matchingPSF_single import (
     loss_function, 
     size_penalty, 
@@ -319,7 +318,7 @@ class TestLangevinOptimizer:
         )
         
         temp_start = optimizer.get_temperature(0)
-        temp_mid = optimizer.get_temperature(500)
+        optimizer.get_temperature(500)
         temp_end = optimizer.get_temperature(1000)
         
         # Temperature should generally decrease

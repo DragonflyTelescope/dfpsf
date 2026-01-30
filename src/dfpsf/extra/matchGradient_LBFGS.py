@@ -39,8 +39,8 @@ def loss_function(psf1, psf2, cen, dx1, dy1, sig1, q1, pa1, sig2, q2, pa2, s1, o
     conv2 = convolve(psf2, kernel2)
     # Don't add noise term because it will just inject numerical instability
     weighted_residual = (conv1 - conv2)
-    n_pixels = torch.numel(weighted_residual)
-    img_variance = torch.var(psf2)  # using img2 as reference since it's unscaled
+    torch.numel(weighted_residual)
+    torch.var(psf2)  # using img2 as reference since it's unscaled
     # Get all loss components
     image_match_loss = torch.sum(weighted_residual ** 2)
     size_penalty_loss = size_penalty(sig1, sig2)
@@ -146,7 +146,7 @@ def main():
         axs[3].imshow(conv2, cmap='viridis', origin='lower')
         axs[3].set_title('Convolution 2')
 
-        res = axs[4].imshow(residual, cmap='plasma', origin='lower')
+        axs[4].imshow(residual, cmap='plasma', origin='lower')
         axs[4].set_title('Residual')
 
 

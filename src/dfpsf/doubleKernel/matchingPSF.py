@@ -417,7 +417,7 @@ class LangevinOptimizer:
 
             # Momentum
             with torch.no_grad():
-                g = self.G_alpha * G + (1 - self.G_alpha) * (params.grad**2)
+                self.G_alpha * G + (1 - self.G_alpha) * (params.grad**2)
                 # Calculate precondition matrix (diagonal approximation)
                 preconditioner = (1.0 / (torch.sqrt(G) + EPSILON)).to(
                     device=self.device

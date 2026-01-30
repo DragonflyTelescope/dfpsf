@@ -1,6 +1,6 @@
 import numpy as np
 import torch
-from dfpsf.utils import convolve, twodgauss_np, twodgauss, get_device, deconvolve_psfs, torch_simple_fit_gaussian, fit_gaussian_to_psf
+from dfpsf.utils import convolve, twodgauss, torch_simple_fit_gaussian
 
 
 
@@ -80,7 +80,7 @@ def loss_function(psf1, psf2, cen, params, loss_tracker=None, device='cpu', img_
         # Create multimodal Gaussian kernels
         kernel1 = twodgauss_multimodal(dx1_list, dy1_list, sig1_list, q1_list, pa1_list,
                                        weight1_list, cen, device=device)
-        kernel2 = twodgauss_multimodal(dx2_list, dy2_list, sig2_list, q2_list, pa2_list,
+        twodgauss_multimodal(dx2_list, dy2_list, sig2_list, q2_list, pa2_list,
                                        weight2_list, cen, device=device)
 
         # Apply size penalty to each component

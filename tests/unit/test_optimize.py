@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 import torch
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 from dfpsf.optimize import optimize
 
 

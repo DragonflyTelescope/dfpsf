@@ -6,7 +6,6 @@ known test cases derived from the demo/doubleKernel/ notebooks.
 """
 
 import unittest
-import numpy as np
 import torch
 from dfpsf.utils import twodgauss_np, twodgauss, convolve
 from dfpsf.doubleKernel.matchingPSF import optimize_psf_langevin

@@ -1,7 +1,7 @@
 import unittest
 import torch
 import numpy as np
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 from dfpsf.utils import (
     get_device,
     convolve,

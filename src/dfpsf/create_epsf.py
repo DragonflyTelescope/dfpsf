@@ -1,5 +1,4 @@
 import numpy as np
-from astropy.io import fits
 from astropy.nddata import NDData
 from astropy.stats import sigma_clipped_stats
 from photutils.detection import DAOStarFinder
@@ -61,7 +60,7 @@ def clean_morphology_params(table, sigma=2.0):
         mask = np.abs(table[param] - median) < sigma * std
 
         # Print stats for this parameter
-        n_removed_param = np.sum(~mask)
+        np.sum(~mask)
 
         # Combine with existing mask
         total_mask &= mask
@@ -70,7 +69,7 @@ def clean_morphology_params(table, sigma=2.0):
     cleaned_table = table[total_mask]
 
     # Print final statistics
-    n_removed = len(table) - len(cleaned_table)
+    len(table) - len(cleaned_table)
 
     return cleaned_table
 
@@ -165,7 +164,7 @@ def estimate_fwhm(image_data, n_stars=10):
             else:
                 fit_success.append(False)
 
-        except Exception as e:
+        except Exception:
             fit_success.append(False)
             continue
 
@@ -228,7 +227,6 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
       lightweight median background estimate (from a subsample) to avoid large extra arrays.
     """
     import numpy as np
-    import gc
     from astropy.stats import sigma_clipped_stats
     from photutils.detection import DAOStarFinder
 

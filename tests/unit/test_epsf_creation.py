@@ -169,7 +169,6 @@ def better_star_image():
     rng = np.random.default_rng(123)
 
     # Simulate 2 stars
-    stars = []
     for x0, y0 in [(25, 25), (30, 30)]:
         g = Gaussian2D(amplitude=1000, x_mean=x0, y_mean=y0, x_stddev=1.5, y_stddev=1.5)
         y, x = np.mgrid[0:size, 0:size]
@@ -202,7 +201,6 @@ def test_plot_psf_runs_silently(mock_image_and_sources):
     import matplotlib
     matplotlib.use('Agg')  # suppress GUI for CI
 
-    from photutils.psf import EPSFModel
     image, sources = mock_image_and_sources
     epsf, _ = calculate_psf(image, sources=sources, psf_size=25)
 
