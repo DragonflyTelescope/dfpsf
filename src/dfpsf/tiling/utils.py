@@ -1,25 +1,27 @@
+import logging
+import multiprocessing as mp
 import os.path
-from tqdm import tqdm
+import random
+import warnings
+
+import cmcrameri.cm as cmc
+import matplotlib.pyplot as plt
+import numpy as np
+import psutil
 import torch
 import torch.nn.functional as F
 from astropy.io import fits
-from astropy.wcs import WCS
-import matplotlib.pyplot as plt
-import numpy as np
 from astropy.nddata import Cutout2D
+from astropy.wcs import WCS
+from tqdm import tqdm
+
 from dfpsf.create_epsf import create_epsf
 from dfpsf.doubleKernel.matchingPSF import optimize_psf_langevin
-import cmcrameri.cm as cmc
-from dfpsf.utils import twodgauss_multimodal, twodgauss_multimodal_vectorized, convolve
-import warnings
-import random
+from dfpsf.logger import setup_logger
+from dfpsf.utils import convolve, twodgauss_multimodal, twodgauss_multimodal_vectorized
 
 warnings.filterwarnings("ignore", module="astropy")
 warnings.filterwarnings("ignore", module="photutils")
-import psutil
-import logging
-from dfpsf.logger import setup_logger
-import multiprocessing as mp
 
 DEVICE = "cpu"
 
@@ -334,9 +336,10 @@ def process_psf_pair(tile_ct, psf1, psf2, cen, n_components, device, seed=None):
     """
     # Set seed for reproducibility if provided
     if seed is not None:
-        import torch
-        import numpy as np
         import random
+
+        import numpy as np
+        import torch
 
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)  # Also set CUDA seeds if available
