@@ -11,11 +11,9 @@ from astropy.io import fits
 from dfreproject import calculate_reprojection
 from ccdproc import cosmicray_lacosmic
 import pickle
-from psf_matching.logger import setup_logger
 import logging
 from scipy.ndimage import rotate
 
-setup_logger("log.log")
 logger = logging.getLogger(__name__)
 from psf_matching.tiling.utils import (
     estimate_rotation_angle,

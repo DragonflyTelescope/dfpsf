@@ -22,10 +22,12 @@ from dfpsf.utils import convolve, twodgauss_multimodal, twodgauss_multimodal_vec
 
 warnings.filterwarnings("ignore", module="astropy")
 warnings.filterwarnings("ignore", module="photutils")
+import psutil
+import logging
+import multiprocessing as mp
 
 DEVICE = "cpu"
 
-setup_logger("log.log")
 logger = logging.getLogger(__name__)
 
 
