@@ -34,7 +34,6 @@ dependencies = [
   "astroscrappy>=1.2.0",
   "cmcrameri>=1.9",
   "psutil>=5.1.0",
-  "emcee",
   "tqdm",
   "pandas>=2.2.2"
 
