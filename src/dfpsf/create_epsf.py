@@ -218,7 +218,8 @@ def remove_close_sources(sources, min_separation):
         too_close = np.array([len(nbrs) > 1 for nbrs in neighbors], dtype=bool)
         return sources[~too_close]
 
-def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
+def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None,
+               max_stars=25, sharplo=0.1, sharphi=2.0, roundlo=-1.0, roundhi=1.0):
     """
     Find stars in the image using DAOStarFinder with enhanced sensitivity and edge handling.
 
@@ -297,10 +298,10 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
     daofind = DAOStarFinder(
         fwhm=fwhm,
         threshold=threshold * std,
-        sharplo=0.1,
-        sharphi=2.0,
-        roundlo=-1.0,
-        roundhi=1.0,
+        sharplo=sharplo,
+        sharphi=sharphi,
+        roundlo=roundlo,
+        roundhi=roundhi,
         peakmax=None,
     )
 
@@ -311,10 +312,10 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
         daofind = DAOStarFinder(
             fwhm=fwhm,
             threshold=(threshold / 2) * std,
-            sharplo=0.1,
-            sharphi=2.0,
-            roundlo=-1.0,
-            roundhi=1.0,
+            sharplo=sharplo,
+            sharphi=sharphi,
+            roundlo=roundlo,
+            roundhi=roundhi,
             peakmax=None,
         )
         sources = daofind(image_subtract)
@@ -332,7 +333,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
         & (sources["ycentroid"] > edge_buffer)
         & (sources["ycentroid"] < ny - edge_buffer)
         & (sources["peak"] > np.percentile(sources["peak"], 1))
-        & (sources["sharpness"] > 0.1)
+        & (sources["sharpness"] > sharplo)
         & ((sources["peak"] / std) > min_snr)
     ]
 
@@ -344,7 +345,7 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
 
     # --- Sort by brightness and keep top N ---
     clean_sources.sort("peak", reverse=True)
-    bright_sources = clean_sources[: min(25, len(clean_sources))]
+    bright_sources = clean_sources[: min(max_stars, len(clean_sources))]
 
     # --- Free the big temporary array ASAP ---
     del image_subtract
@@ -353,7 +354,41 @@ def find_stars(image_data, threshold=None, edge_buffer=20, ram_bytes=None):
     return bright_sources
 
 
-def extract_star_psfs(image_data, sources, size=15):
+def _subtract_cutout_backgrounds(stars, annulus_fraction=0.75):
+    """Remove a local background pedestal from each extracted star cutout.
+
+    ``find_stars`` subtracts a background before *detecting* sources, but the
+    cutouts handed to ``EPSFBuilder`` are taken from the raw image, so any sky
+    or galaxy pedestal survives into the ePSF.  On the small stamps used by
+    demo1 that is negligible; on stamps large enough to sample a PSF's wings the
+    pedestal covers most of the cutout area and dominates the curve of growth,
+    which makes the model measure far broader than the true PSF.
+
+    The level is estimated as the sigma-clipped median outside
+    ``annulus_fraction`` of the stamp half-width, where the PSF contributes
+    least, and subtracted from the whole cutout.
+    """
+    from astropy.stats import sigma_clipped_stats
+
+    for star in stars:
+        data = np.asarray(star.data, dtype=float)
+        ny, nx = data.shape
+        y, x = np.indices(data.shape)
+        radius = np.hypot(y - (ny - 1) / 2, x - (nx - 1) / 2)
+        outer = radius >= annulus_fraction * min(ny, nx) / 2
+        if not outer.any():
+            continue
+        values = data[outer & np.isfinite(data)]
+        if values.size == 0:
+            continue
+        _, level, _ = sigma_clipped_stats(values, sigma=3.0, maxiters=5)
+        if np.isfinite(level):
+            star._data = data - level
+    return stars
+
+
+def extract_star_psfs(image_data, sources, size=15, subtract_local_background=False,
+                      annulus_fraction=0.75):
     """
     Extract PSF stars from the image
 
@@ -426,6 +461,8 @@ def extract_star_psfs(image_data, sources, size=15):
     stars = extract_stars(nddata, good_sources[valid_sources], size=size)
     if len(stars) == 0:
         raise ValueError("No valid stars were extracted")
+    if subtract_local_background:
+        stars = _subtract_cutout_backgrounds(stars, annulus_fraction=annulus_fraction)
     return stars
     # except Exception as e:
     #     raise Exception(f"Error extracting stars: {str(e)}")
@@ -471,7 +508,8 @@ def build_psf_model(stars, oversampling=1, maxiters=10):
 
 
 def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=25, maxiters=10,
-                  edge_buffer=20, ram_gb=4.0):
+                  edge_buffer=20, ram_gb=4.0, max_stars=25, subtract_local_background=False,
+                  annulus_fraction=0.75, sharplo=0.1, sharphi=2.0, roundlo=-1.0, roundhi=1.0):
     """
     Main function to calculate PSF from an astronomical image
 
@@ -501,10 +539,14 @@ def calculate_psf(image_data, sources=None, threshold=5.0, psf_size=25, maxiters
     """
     if sources is None:
         # Find stars
-        sources = find_stars(image_data, threshold=threshold, edge_buffer=edge_buffer)
+        sources = find_stars(image_data, threshold=threshold, edge_buffer=edge_buffer,
+                             max_stars=max_stars, sharplo=sharplo, sharphi=sharphi,
+                             roundlo=roundlo, roundhi=roundhi)
 
     # Extract PSFs
-    stars = extract_star_psfs(image_data, sources, size=psf_size)
+    stars = extract_star_psfs(image_data, sources, size=psf_size,
+                              subtract_local_background=subtract_local_background,
+                              annulus_fraction=annulus_fraction)
 
     # Build PSF model
     epsf = build_psf_model(stars, maxiters=maxiters)
@@ -563,7 +605,9 @@ def plot_psf(image_data, epsf, save_path=None):
 
 
 def create_epsf(
-    image, sources=None, save_path=None, maxiters=10, edge_buffer=20, psf_size=25, ram_gb=4.0
+    image, sources=None, save_path=None, maxiters=10, edge_buffer=20, psf_size=25, ram_gb=4.0,
+    max_stars=25, subtract_local_background=False, annulus_fraction=0.75,
+    sharplo=0.1, sharphi=2.0, roundlo=-1.0, roundhi=1.0
 ):
     """
     Create an effective PSF model from an astronomical image
@@ -583,6 +627,20 @@ def create_epsf(
         Size of output PSF
     ram_gb: float
         RAM budget in GB (Default 4)
+    max_stars: int
+        Maximum number of stars retained for the ePSF, brightest first (default 25)
+    subtract_local_background: bool
+        If True, subtract a per-cutout background level measured in an outer
+        annulus before building the model.  Off by default so existing results
+        are unchanged; strongly recommended for stamps large enough to sample
+        the PSF wings, where an unsubtracted pedestal dominates the curve of
+        growth.
+    annulus_fraction: float
+        Inner radius of the background annulus, as a fraction of the stamp
+        half-width (default 0.75)
+    sharplo, sharphi, roundlo, roundhi: float
+        DAOStarFinder morphology cuts.  Tighten these to reject clusters and
+        HII regions in galaxy-dominated fields.
     
     
     Returns:
@@ -595,7 +653,14 @@ def create_epsf(
         maxiters=maxiters,
         edge_buffer=edge_buffer,
         psf_size=psf_size,
-        ram_gb=ram_gb
+        ram_gb=ram_gb,
+        max_stars=max_stars,
+        subtract_local_background=subtract_local_background,
+        annulus_fraction=annulus_fraction,
+        sharplo=sharplo,
+        sharphi=sharphi,
+        roundlo=roundlo,
+        roundhi=roundhi,
     )
 
     # Plot the PSF model
