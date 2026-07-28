@@ -90,6 +90,13 @@ def loss_function(
     n_pixels: int = 1,
     use_multimodal: bool = False,
     n_components: int = 2,
+    size_penalty_scale: float = 0.1,
+    smoothness_penalty_scale: float = 0.2,
+    l2_norm_penalty_scale: float = 0.05,
+    offset_penalty_scale: float = 0.0,
+    sig_max: float = 2.0,
+    weighting: str = "uniform",
+    weight_floor: float = 1e-2,
 ):
     """
     Calculate the loss function with the appropriate penalties: size penalty, smoothness penalty, and l2-norm penalty.
@@ -111,6 +118,40 @@ def loss_function(
         Whether to use multimodal Gaussian
     n_components: int
         Number of components in multimodal Gaussian
+    size_penalty_scale: float
+        Weight on the Gaussian-width penalty, relative to the image-match loss.
+        Set to 0 to remove it; note :func:`size_penalty` returns ``sigma_size``
+        unconditionally, so this term grows as sigma squared and dominates the
+        threshold term for wide components.
+    smoothness_penalty_scale: float
+        Weight on the kernel total-variation penalty, relative to the image-match loss.
+    l2_norm_penalty_scale: float
+        Weight on the component-centroid L2 penalty, relative to the image-match loss.
+    offset_penalty_scale: float
+        Weight on the additive-offset penalty, relative to the image-match loss.
+        The penalty is the square of the flux fraction the offset carries,
+        ``(o1 * n_pixels)**2``, so it is dimensionless and directly comparable
+        across stamp sizes.  Zero by default, which reproduces the historical
+        behaviour of leaving the offset unconstrained; the offset is a degree of
+        freedom none of the baseline matchers have, and left free it can absorb
+        a large fraction of the flux as a flat pedestal.
+    weighting: str
+        Per-pixel weighting of the image-match residual.  ``"uniform"`` (default)
+        reproduces plain MSE, which implicitly assumes homoscedastic noise and is
+        therefore dominated by the bright core.  ``"poisson"`` weights by
+        ``1 / (PSF + floor)``, the photon-noise model in which variance scales
+        with signal; this makes a given *relative* error cost the same at every
+        radius, so the wings enter the fit instead of being swamped.  Note this
+        is a noise model, not a curve-of-growth term -- the encircled-energy
+        metric stays independent of what is optimized.
+    weight_floor: float
+        Floor added before inverting, as a fraction of the target PSF peak.
+        Caps the weight dynamic range at ``1 / weight_floor``.
+    sig_max: float
+        Upper clamp on each Gaussian component's sigma, in pixels.  The blur a
+        kernel can apply is capped at this value, so it must exceed
+        ``sqrt(r_target^2 - r_source^2)`` for the pair being matched or the fit
+        cannot reach the target width.
 
     Returns
     -------
@@ -150,6 +191,7 @@ def loss_function(
             weight1_list,
             cen,
             device=device,
+            sig_max=sig_max,
         )
         kernel2 = twodgauss_multimodal(
             dx2_list,
@@ -160,6 +202,7 @@ def loss_function(
             weight2_list,
             cen,
             device=device,
+            sig_max=sig_max,
         )
 
         # Apply size penalty to each component
@@ -174,8 +217,8 @@ def loss_function(
         s1, o1, dx1, dy1, sig_k1, q1, pa_k1, sig_k2, q2, pa_k2 = params
 
         # Create Gaussian kernels
-        kernel1 = twodgauss(dx1, dy1, sig_k1, q1, pa_k1, cen, device=device)
-        kernel2 = twodgauss(0, 0, sig_k2, q2, pa_k2, cen, device=device)
+        kernel1 = twodgauss(dx1, dy1, sig_k1, q1, pa_k1, cen, device=device, sig_max=sig_max)
+        kernel2 = twodgauss(0, 0, sig_k2, q2, pa_k2, cen, device=device, sig_max=sig_max)
         size_penalty_loss = size_penalty(sig_k1, sig_k2)
         l2_norm_penalty_loss = l2_norm_penalty(dx1, dy1)
 
@@ -185,20 +228,28 @@ def loss_function(
     # Calculate residual
     weighted_residual = conv1 - conv2
     # Get all loss components
-    image_match_loss = torch.sum(weighted_residual**2) / (n_pixels * img_variance)
+    if weighting == "poisson":
+        floor = weight_floor * torch.max(psf2)
+        weights = 1.0 / (torch.clamp(psf2, min=0.0) + floor)
+        weights = weights / torch.mean(weights)
+    elif weighting == "uniform":
+        weights = 1.0
+    else:
+        raise ValueError("weighting must be 'uniform' or 'poisson'")
+    image_match_loss = torch.sum(weights * weighted_residual**2) / (n_pixels * img_variance)
     smoothness_penalty = total_variation(kernel1) + total_variation(kernel2)
+    # Flux fraction carried by the flat additive offset, squared.
+    offset_penalty = (o1 * n_pixels) ** 2
     penalty_scale = image_match_loss.detach()  # Only take scalar value, no gradient
     total_loss = image_match_loss
 
-    size_penalty_scale = 0.1
-    smoothness_penalty_scale = 0.2
-    l2_norm_penalty_scale = 0.05
     # if len(loss_tracker.history['image_match_loss']) > 2:
     #     if abs(loss_tracker.history['image_match_loss'][-1] - loss_tracker.history['image_match_loss'][-2]) < 1e-2:
     #         size_penalty_scale = min(size_penalty_scale * 2, 5.0)  # If image match loss has converged then double size penalty scale
     total_loss += size_penalty_loss * (size_penalty_scale * penalty_scale)
     total_loss += smoothness_penalty * (smoothness_penalty_scale * penalty_scale)
     total_loss += l2_norm_penalty_loss * (l2_norm_penalty_scale * penalty_scale)
+    total_loss += offset_penalty * (offset_penalty_scale * penalty_scale)
     # Track losses if tracker is provided
     if loss_tracker is not None:
         loss_tracker.update(

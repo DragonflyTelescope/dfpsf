@@ -34,6 +34,18 @@ class LangevinOptimizer:
         use_multimodal: bool = True,
         n_components: int = 2,
         device: str | torch.device = "cpu",
+        record_diagnostics: bool = True,
+        polish: bool = True,
+        polish_steps: int = 75,
+        polish_lr: float = 0.3,
+        size_penalty_scale: float = 0.1,
+        smoothness_penalty_scale: float = 0.2,
+        l2_norm_penalty_scale: float = 0.05,
+        offset_penalty_scale: float = 0.0,
+        sig_max: float | None = None,
+        weighting: str = "uniform",
+        weight_floor: float = 1e-2,
+        q_min: float = 0.3,
     ):
         """
         Initialize the optimizer
@@ -74,12 +86,34 @@ class LangevinOptimizer:
         self.smoothing_factor = 0.9
         self.G_alpha = 0.9
         self.verbose = verbose
-        self.tracker = LossTracker(loss_path="./runs")
-        if not os.path.isdir("./runs"):
+        self.tracker = LossTracker(loss_path="./runs") if record_diagnostics else None
+        if record_diagnostics and not os.path.isdir("./runs"):
             os.mkdir("./runs")
 
         self.use_multimodal = use_multimodal
         self.n_components = n_components
+        self.polish = polish
+        self.polish_steps = polish_steps
+        self.polish_lr = polish_lr
+        self.size_penalty_scale = size_penalty_scale
+        self.smoothness_penalty_scale = smoothness_penalty_scale
+        self.l2_norm_penalty_scale = l2_norm_penalty_scale
+        self.offset_penalty_scale = offset_penalty_scale
+        self.weighting = weighting
+        self.weight_floor = weight_floor
+        # Lower bound on each component's axis ratio.  A component can be at most
+        # ``1 / q_min`` times longer than it is wide, so the default 0.3 caps
+        # elongation at 3.3:1 -- far too round to represent a diffraction spike,
+        # which needs of order 20:1.  ``twodgauss`` itself permits q down to 1e-4.
+        self.q_min = q_min
+        # ``sig_max`` caps how much blur a kernel can apply, in pixels.  Left as
+        # None it keeps the historical 2.0 px ceiling and the adaptive
+        # ``2 * initial_fit`` tightening below; set explicitly it raises the
+        # ceiling and skips that tightening, which is required whenever the
+        # target PSF is much broader than the source (demo2) and inert when it
+        # is not (demo1, whose required blur is ~0).
+        self.sig_max_requested = sig_max
+        self.sig_max = 2.0 if sig_max is None else float(sig_max)
 
         # Parameter bounds
         if self.use_multimodal:
@@ -95,8 +129,8 @@ class LangevinOptimizer:
                     {
                         f"dx1_{i}": (-2.5, 2.5),
                         f"dy1_{i}": (-2.5, 2.5),
-                        f"sig_k1_{i}": (0.01, 2.0),
-                        f"q1_{i}": (0.3, 1.2),
+                        f"sig_k1_{i}": (0.01, self.sig_max),
+                        f"q1_{i}": (self.q_min, 1.2),
                         f"pa_k1_{i}": (0.0, 360.0),
                         f"weight1_{i}": (0.01, 1.0),
                     }
@@ -108,8 +142,8 @@ class LangevinOptimizer:
                     {
                         f"dx2_{i}": (-2.5, 2.5),
                         f"dy2_{i}": (-2.5, 2.5),
-                        f"sig_k2_{i}": (0.01, 2.0),
-                        f"q2_{i}": (0.3, 1.2),
+                        f"sig_k2_{i}": (0.01, self.sig_max),
+                        f"q2_{i}": (self.q_min, 1.2),
                         f"pa_k2_{i}": (0.0, 360.0),
                         f"weight2_{i}": (0.01, 1.0),
                     }
@@ -121,12 +155,12 @@ class LangevinOptimizer:
                 "dx1": (-2.5, 2.5),
                 "dy1": (-2.5, 2.5),
                 # Kernel 1
-                "sig_k1": (0.01, 2.0),
-                "q1": (0.3, 1.2),
+                "sig_k1": (0.01, self.sig_max),
+                "q1": (self.q_min, 1.2),
                 "pa_k1": (0.0, 360.0),
                 # Kernel 2
-                "sig_k2": (0.01, 2.0),
-                "q2": (0.3, 1.2),
+                "sig_k2": (0.01, self.sig_max),
+                "q2": (self.q_min, 1.2),
                 "pa_k2": (0.0, 360.0),
             }
 
@@ -152,6 +186,7 @@ class LangevinOptimizer:
                     self.cen,
                     n_components=self.n_components,
                     device=self.device,
+                    sig_max=self.sig_max,
                 )
             )
 
@@ -161,6 +196,7 @@ class LangevinOptimizer:
                     self.cen,
                     n_components=self.n_components,
                     device=self.device,
+                    sig_max=self.sig_max,
                 )
             )
 
@@ -190,16 +226,20 @@ class LangevinOptimizer:
                 params_list, dtype=torch.float32, requires_grad=True, device=self.device
             )
 
-            # Update bounds based on initial values (optional)
-            for i in range(self.n_components):
-                self.bounds[f"sig_k1_{i}"] = (
-                    self.bounds[f"sig_k1_{i}"][0],
-                    float(sig1_list[i] * 2),
-                )
-                self.bounds[f"sig_k2_{i}"] = (
-                    self.bounds[f"sig_k2_{i}"][0],
-                    float(sig2_list[i] * 2),
-                )
+            # Update bounds based on initial values (optional).  This tightening
+            # pins the ceiling to twice the initial fit, which for a compact
+            # source collapses to well under a pixel; skip it when the caller
+            # has asked for a specific ``sig_max``.
+            if self.sig_max_requested is None:
+                for i in range(self.n_components):
+                    self.bounds[f"sig_k1_{i}"] = (
+                        self.bounds[f"sig_k1_{i}"][0],
+                        float(sig1_list[i] * 2),
+                    )
+                    self.bounds[f"sig_k2_{i}"] = (
+                        self.bounds[f"sig_k2_{i}"][0],
+                        float(sig2_list[i] * 2),
+                    )
 
             return params
 
@@ -379,6 +419,7 @@ class LangevinOptimizer:
         # Initialization
         best_loss = float("inf")
         best_params = params.clone()
+        best_raw_params = params.clone()
         recovery_threshold = 1.5  # if loss is 50% higher than best, reset
         steps_since_best = 0
         max_steps_recovery = 100  # wait this many steps before trying recovery
@@ -406,6 +447,13 @@ class LangevinOptimizer:
                 n_pixels=self.n_pixels,
                 use_multimodal=self.use_multimodal,
                 n_components=self.n_components,
+                size_penalty_scale=self.size_penalty_scale,
+                smoothness_penalty_scale=self.smoothness_penalty_scale,
+                l2_norm_penalty_scale=self.l2_norm_penalty_scale,
+                offset_penalty_scale=self.offset_penalty_scale,
+                sig_max=self.sig_max,
+                weighting=self.weighting,
+                weight_floor=self.weight_floor,
             )
             if torch.isnan(loss):  # Check for NaN
                 print(f"NaN loss at step {step}")
@@ -446,6 +494,7 @@ class LangevinOptimizer:
             if best_loss - current_loss > min_delta:
                 best_loss = current_loss
                 best_params = constrained_params.detach().clone()
+                best_raw_params = params.detach().clone()
                 steps_since_best = 0
                 steps_since_improvement = 0  # Reset early stopping counter
             else:
@@ -455,6 +504,7 @@ class LangevinOptimizer:
             if current_loss < best_loss:
                 best_loss = current_loss
                 best_params = constrained_params.detach().clone()
+                best_raw_params = params.detach().clone()
                 steps_since_best = 0
             else:
                 steps_since_best += 1
@@ -485,13 +535,75 @@ class LangevinOptimizer:
                 print(
                     f"Step {step + 1}: Loss = {current_loss:.6f}, Best = {best_loss:.6f}"
                 )
+        if self.polish and self.verbose:
+            print("Starting LBFGS refinement from best SGLD state")
+        if self.polish:
+            polish_params = torch.nn.Parameter(best_raw_params.detach().clone())
+        else:
+            polish_params = None
+        if self.polish:
+            polish_optimizer = torch.optim.LBFGS(
+                [polish_params],
+                lr=self.polish_lr,
+                max_iter=self.polish_steps,
+                history_size=10,
+                line_search_fn="strong_wolfe",
+            )
+
+            def closure():
+                polish_optimizer.zero_grad()
+                constrained = self.apply_bounds(polish_params)
+                loss = loss_function(
+                    psf1=self.psf1,
+                    psf2=self.psf2,
+                    cen=self.cen,
+                    params=constrained,
+                    loss_tracker=None,
+                    device=self.device,
+                    img_variance=self.img_variance,
+                    n_pixels=self.n_pixels,
+                    use_multimodal=self.use_multimodal,
+                    n_components=self.n_components,
+                    size_penalty_scale=self.size_penalty_scale,
+                    smoothness_penalty_scale=self.smoothness_penalty_scale,
+                    l2_norm_penalty_scale=self.l2_norm_penalty_scale,
+                    offset_penalty_scale=self.offset_penalty_scale,
+                    sig_max=self.sig_max,
+                    weighting=self.weighting,
+                    weight_floor=self.weight_floor,
+                )
+                loss.backward()
+                return loss
+
+            try:
+                polish_optimizer.step(closure)
+                with torch.no_grad():
+                    polished = self.apply_bounds(polish_params).detach().clone()
+                    refined_loss = loss_function(
+                        psf1=self.psf1,
+                        psf2=self.psf2,
+                        cen=self.cen,
+                        params=polished,
+                        loss_tracker=None,
+                        device=self.device,
+                        img_variance=self.img_variance,
+                        n_pixels=self.n_pixels,
+                        use_multimodal=self.use_multimodal,
+                        n_components=self.n_components,
+                    ).item()
+                    if refined_loss <= best_loss:
+                        best_params = polished
+                        best_loss = refined_loss
+            except RuntimeError as exc:
+                logger.warning("LBFGS refinement failed: %s", exc)
         # After optimization, save the results
-        self.tracker.save_to_csv(
-            f"{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv"
-        )
-        self.tracker.plot_losses(
-            save_path=f"{self.tracker.loss_path}/loss_evolution.png"
-        )
+        if self.tracker is not None:
+            self.tracker.save_to_csv(
+                f"{self.tracker.loss_path}/loss_history_{self.tracker.timestamp}.csv"
+            )
+            self.tracker.plot_losses(
+                save_path=f"{self.tracker.loss_path}/loss_evolution.png"
+            )
         return best_params, best_loss
 
 
@@ -505,6 +617,16 @@ def optimize_psf_langevin(
     device: str | torch.device = "cpu",
     verbose: bool = True,
     seed: int | None = None,
+    record_diagnostics: bool = True,
+    polish: bool = True,
+    polish_steps: int = 75,
+    polish_lr: float = 0.3,
+    offset_penalty_scale: float = 0.0,
+    sig_max: float | None = None,
+    weighting: str = "uniform",
+    weight_floor: float = 1e-2,
+    size_penalty_scale: float = 0.1,
+    q_min: float = 0.3,
 ) -> tuple[torch.Tensor, float]:
     """
     Wrapper function for easy use of Langevin optimization
@@ -529,6 +651,18 @@ def optimize_psf_langevin(
         If True, prints progress during optimization (default: True).
     seed : int, optional
         Random seed for reproducibility. If None, randomness is uncontrolled (default: None).
+    record_diagnostics : bool, optional
+        If True, write the historical optimizer diagnostic files to ``./runs``.
+    polish : bool, optional
+        If True, perform a deterministic LBFGS refinement after SGLD.
+    polish_steps : int, optional
+        Maximum LBFGS iterations for the refinement pass.
+    polish_lr : float, optional
+        Learning rate used by the refinement pass.
+    sig_max : float, optional
+        Upper limit, in pixels, on each Gaussian component's sigma.  ``None``
+        keeps the historical 2.0 px ceiling and the adaptive bound tightening.
+        Must exceed ``sqrt(r_target^2 - r_source^2)`` for the pair being matched.
 
     Returns
     -------
@@ -541,9 +675,9 @@ def optimize_psf_langevin(
         cen = max(psf1.shape[0], psf2.shape[0]) // 2
     # Make sure the input PSFs are torch tensors
     if type(psf1) is not torch.Tensor:
-        psf1 = torch.from_numpy(psf1).to(device=device, dtype=torch.float64)
+        psf1 = torch.from_numpy(psf1).to(device=device, dtype=torch.float32)
     if type(psf2) is not torch.Tensor:
-        psf2 = torch.from_numpy(psf2).to(device=device, dtype=torch.float64)
+        psf2 = torch.from_numpy(psf2).to(device=device, dtype=torch.float32)
     if seed is not None:
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
@@ -560,6 +694,16 @@ def optimize_psf_langevin(
         n_components=n_components,
         device=device,
         verbose=verbose,
+        record_diagnostics=record_diagnostics,
+        polish=polish,
+        polish_steps=polish_steps,
+        polish_lr=polish_lr,
+        offset_penalty_scale=offset_penalty_scale,
+        sig_max=sig_max,
+        weighting=weighting,
+        weight_floor=weight_floor,
+        size_penalty_scale=size_penalty_scale,
+        q_min=q_min,
     )
     best_params, best_loss = optimizer.optimize()
     return best_params, best_loss

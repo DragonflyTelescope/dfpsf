@@ -166,6 +166,7 @@ def twodgauss(
     pa: torch.Tensor,
     cen: float,
     device: str,
+    sig_max: float = 2.0,
 ) -> torch.Tensor:
     """
     Creates a 2D elliptical Gaussian kernel with safe parameter constraints.
@@ -196,7 +197,7 @@ def twodgauss(
     y0 = cen + dy
     # Calculate sigma x and y
     # Apply constraints before any calculations
-    sig = torch.clamp(sig, 1e-4, 2.0)  # Avoid division by zero
+    sig = torch.clamp(sig, 1e-4, sig_max)  # Avoid division by zero
     q = torch.clamp(q, 1e-4, 1.0)  # Avoid numerical issues
     sigx = sig / torch.sqrt(q)
     sigy = sig * torch.sqrt(q)
@@ -431,6 +432,7 @@ def twodgauss_multimodal(
     weight_list: torch.Tensor,
     cen: int | None,
     device: str | torch.device = "cpu",
+    sig_max: float = 2.0,
 ):
     """
     Helper function to create a multimodal Gaussian PSF from individual component parameters.
@@ -478,14 +480,14 @@ def twodgauss_multimodal(
     # Initialize the multimodal Gaussian as zeros
     # We'll get the shape from the first component
     first_component = twodgauss(
-        dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device
+        dx_list[0], dy_list[0], sig_list[0], q_list[0], pa_list[0], cen, device, sig_max
     )
     multimodal_gaussian = torch.zeros_like(first_component)
 
     # Add each component weighted by its normalized weight
     for i in range(n_components):
         component = twodgauss(
-            dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device
+            dx_list[i], dy_list[i], sig_list[i], q_list[i], pa_list[i], cen, device, sig_max
         )
         multimodal_gaussian += normalized_weights[i] * component
 
@@ -561,7 +563,7 @@ def loss_fn(
     return loss.item()
 
 
-def get_bounds(n_components: int) -> list:
+def get_bounds(n_components: int, sig_max: float = 2.0) -> list:
     """
     Set reasonable bounds for differential evolution algorithm
     Parameters
@@ -581,7 +583,7 @@ def get_bounds(n_components: int) -> list:
     for _ in range(n_components):
         bounds.append((-3.0, 3.0))  # dy
     for _ in range(n_components):
-        bounds.append((0.1, 2.0))  # sigma
+        bounds.append((0.1, sig_max))  # sigma
     for _ in range(n_components):
         bounds.append((0.2, 1.0))  # q (axis ratio)
     for _ in range(n_components):
@@ -597,6 +599,7 @@ def fit_multimodal_gaussian_to_psf(
     cen: int,
     n_components: int = 2,
     device: str | torch.device = "cpu",
+    sig_max: float = 2.0,
 ):
     """
     Fit a multimodal Gaussian to a PSF using sklearn's differential evolution algorithm
@@ -619,7 +622,7 @@ def fit_multimodal_gaussian_to_psf(
 
     """
     rng = np.random.default_rng(seed=42)
-    bounds = get_bounds(n_components)
+    bounds = get_bounds(n_components, sig_max=sig_max)
     cen_sol = int((psf.shape[0] - 1) / 2)
     result = differential_evolution(
         loss_fn,
