@@ -47,3 +47,6 @@ tests/**/*.png
 .coverage
 htmlcov
 *.png
+
+# Benchmark outputs (figures, kernels, matched PSFs, metrics)
+results/
