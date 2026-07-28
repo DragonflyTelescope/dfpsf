@@ -599,6 +599,3 @@ class CrossConvolutionMethod:
         }
         return PSFMatchResult(self.name, source_kernel, target_kernel, convolve_psf(source, source_kernel),
                               convolve_psf(target, target_kernel), perf_counter() - start, metadata)
-
-
-BeckerRegularizedMethod = LsstDeltaFunctionMethod

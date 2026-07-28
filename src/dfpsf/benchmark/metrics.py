@@ -133,9 +133,6 @@ def result_metrics(result: PSFMatchResult, context: MatchContext = MatchContext(
     }
     if context.variance is not None:
         metrics["common_plane_reduced_chi2"] = reduced_chi2(source, target, context.variance, context.mask)
-    metrics["agreement_rms"] = metrics["common_plane_rms"]
-    metrics["agreement_mae"] = metrics["common_plane_mae"]
-    metrics["agreement_flux_ratio"] = metrics["common_plane_flux_ratio"]
     if result.reference_psf is not None:
         metrics.update({f"source_{key}": value for key, value in _reference_metrics(source, result.reference_psf, context.mask).items()})
         metrics.update({f"target_{key}": value for key, value in _reference_metrics(target, result.reference_psf, context.mask).items()})

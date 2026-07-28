@@ -1,10 +1,24 @@
 import numpy as np
 import pytest
 
-from dfpsf.benchmark import Benchmark, BenchmarkConfig, CommonTargetHomogenization, CrossConvolutionMethod, ExplicitReference, MatchContext, PhotutilsMethod, PyPHERMethod, TikhonovMethod
+from dfpsf.benchmark import DEMOS, Benchmark, BenchmarkConfig, CommonTargetHomogenization, CrossConvolutionMethod, ExplicitReference, MatchContext, PhotutilsMethod, PyPHERMethod, TikhonovMethod
 from dfpsf.benchmark.methods import diffusion_width, normalize_psf
 from dfpsf.benchmark.metrics import encircled_energy, radial_profile, reduced_chi2, rms_residual
+from dfpsf.benchmark.presets import LOADERS
 from dfpsf.benchmark.synthetic import crossed_ellipticity, gaussian_psf, gaussian_to_gaussian
+
+
+def test_packaged_demos_are_well_formed():
+    """The demos are defined in demos.toml; the code only reads them, so the
+    file itself is what needs guarding."""
+    assert set(DEMOS) == {"demo1", "demo2", "demo3"}
+    for name, spec in DEMOS.items():
+        assert spec.loader in LOADERS
+        assert [method.name for method in spec.methods(include_baselines=False)] == ["double_kernel"]
+        assert {method.name for method in spec.methods()} > {"double_kernel", "photutils", "tikhonov"}
+    dfpsf, cross = DEMOS["demo2"].methods()[0], DEMOS["demo2"].methods()[-2]
+    assert (dfpsf.cen, dfpsf.sig_max, dfpsf.n_steps) == (9, 8.0, 10_000)
+    assert cross.kernel_shape == 21
 
 
 def test_profiles_and_chi2_are_well_defined():

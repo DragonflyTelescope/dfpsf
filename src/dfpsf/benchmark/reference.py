@@ -48,4 +48,4 @@ class CommonTargetHomogenization:
         return PSFMatchResult(self.name, source_result.source_kernel, target_result.source_kernel,
             source_result.matched_source, target_result.matched_source, perf_counter() - start,
             {"base_method": self.base_method.name, "reference": "explicit"},
-            source_result.warnings + target_result.warnings, reference, "common_resolution", reference)
+            source_result.warnings + target_result.warnings, reference, "common_resolution")

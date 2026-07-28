@@ -39,8 +39,13 @@ dependencies = [
 
 ]
 
+[tool.setuptools.package-data]
+"dfpsf.benchmark" = ["*.toml"]
+
 [project.optional-dependencies]
 pypher = ["pypher"]
+# Python 3.10 has no tomllib; the demo presets fall back to tomli there.
+toml = ["tomli; python_version < '3.11'"]
 docs = [
   "sphinx>=5.0.0",
   "sphinx-rtd-theme>=1.0.0",

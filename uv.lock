@@ -753,6 +753,9 @@ docs = [
 pypher = [
     { name = "pypher" },
 ]
+toml = [
+    { name = "tomli", marker = "python_full_version < '3.11'" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -776,11 +779,12 @@ requires-dist = [
     { name = "sphinx-copybutton", marker = "extra == 'docs'", specifier = "==0.5.2" },
     { name = "sphinx-nefertiti", marker = "extra == 'docs'" },
     { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "tomli", marker = "python_full_version < '3.11' and extra == 'toml'" },
     { name = "torch", specifier = ">=1.9.0" },
     { name = "tqdm" },
     { name = "tqdm", specifier = ">=4.67.1" },
 ]
-provides-extras = ["pypher", "docs"]
+provides-extras = ["pypher", "toml", "docs"]
 
 [[package]]
 name = "docutils"

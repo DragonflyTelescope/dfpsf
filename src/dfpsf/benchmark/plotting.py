@@ -18,12 +18,14 @@ def _save(fig: plt.Figure, path: str | None) -> plt.Figure:
     return fig
 
 
-def _comparison_target(result: PSFMatchResult) -> np.ndarray:
-    return np.asarray(result.matched_target, dtype=float)
-
-
 def _method_label(result: PSFMatchResult) -> str:
     return str(result.metadata.get("display_name", result.method))
+
+
+def _residuals(results: dict[str, PSFMatchResult]) -> dict[str, np.ndarray]:
+    """Return each method's matched-source minus matched-target image."""
+    return {name: np.asarray(item.matched_source, dtype=float) - np.asarray(item.matched_target, dtype=float)
+            for name, item in results.items()}
 
 
 def _residual_norm(residuals: dict[str, np.ndarray]) -> colors.SymLogNorm:
@@ -49,15 +51,9 @@ def plot_psfs(
     results: dict[str, PSFMatchResult],
     path: str | None = None,
 ) -> plt.Figure:
-    images = [np.asarray(source, dtype=float), np.asarray(target, dtype=float)]
-    residuals = {}
-    for item in results.values():
-        matched_source = np.asarray(item.matched_source, dtype=float)
-        matched_target = np.asarray(item.matched_target, dtype=float)
-        images.append(matched_source)
-        images.append(matched_target)
-        residuals[item.method] = matched_source - matched_target
-    intensity_max = max(np.nanmax(image) for image in images)
+    residuals = _residuals(results)
+    images = [source, target, *(image for item in results.values() for image in (item.matched_source, item.matched_target))]
+    intensity_max = max(np.nanmax(np.asarray(image, dtype=float)) for image in images)
     residual_norm = _residual_norm(residuals)
     fig, axes = plt.subplots(len(results), 5, figsize=(15, 3.2 * max(1, len(results))), constrained_layout=True)
     if len(results) == 1:
@@ -65,13 +61,12 @@ def plot_psfs(
     residual_image = None
     for row, (name, result) in enumerate(results.items()):
         row_axes = np.atleast_1d(axes[row])
-        comparison_target = np.asarray(result.matched_target, dtype=float)
         residual = residuals[name]
         panels = [
             ("Source", source, cmc.lipari, None),
             ("Original target", target, cmc.lipari, None),
             ("Matched source", result.matched_source, cmc.lipari, None),
-            ("Matched target", comparison_target, cmc.lipari, None),
+            ("Matched target", result.matched_target, cmc.lipari, None),
             ("Residual", residual, cmc.roma, residual_norm),
         ]
         for col, (axis, (title, image, cmap, norm)) in enumerate(zip(row_axes, panels)):
@@ -93,17 +88,8 @@ def plot_psfs(
     return _save(fig, path)
 
 
-def plot_comparison_summary(
-    source: np.ndarray,
-    target: np.ndarray,
-    results: dict[str, PSFMatchResult],
-    path: str | None = None,
-) -> plt.Figure:
-    return plot_psfs(source, target, results, path)
-
-
 def plot_residuals(results: dict[str, PSFMatchResult], path: str | None = None) -> plt.Figure:
-    residuals = {name: item.matched_source - _comparison_target(item) for name, item in results.items()}
+    residuals = _residuals(results)
     norm = _residual_norm(residuals)
     fig, axes = plt.subplots(1, max(1, len(residuals)), figsize=(3 * max(1, len(residuals)), 3), constrained_layout=True)
     drawn = None
@@ -134,7 +120,7 @@ def plot_radial_profiles(target: np.ndarray, results: dict[str, PSFMatchResult],
 def plot_radial_residuals(results: dict[str, PSFMatchResult], path: str | None = None) -> plt.Figure:
     fig, axis = plt.subplots(figsize=(5, 3.5), constrained_layout=True)
     for name, result in results.items():
-        radius, residual = radial_profile_residual(result.matched_source, _comparison_target(result))
+        radius, residual = radial_profile_residual(result.matched_source, result.matched_target)
         axis.plot(radius, residual, label=_method_label(result))
     axis.axhline(0, color="black", linewidth=0.8)
     axis.set(xlabel="Radius [pixels]", ylabel="Radial residual")
@@ -160,6 +146,6 @@ def plot_fourier_residuals(results: dict[str, PSFMatchResult], path: str | None 
     fig, axes = plt.subplots(1, max(1, len(results)), figsize=(3 * max(1, len(results)), 3), constrained_layout=True)
     for axis, (name, result) in zip(np.atleast_1d(axes), results.items()):
         label = _method_label(result)
-        axis.imshow(np.log10(fourier_residual(result.matched_source, _comparison_target(result)) + 1e-12), origin="lower", cmap="magma")
+        axis.imshow(np.log10(fourier_residual(result.matched_source, result.matched_target) + 1e-12), origin="lower", cmap="magma")
         axis.set(title=label, xticks=[], yticks=[])
     return _save(fig, path)

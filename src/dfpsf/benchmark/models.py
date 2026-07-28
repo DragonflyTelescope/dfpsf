@@ -36,12 +36,6 @@ class PSFMatchResult:
     warnings: tuple[str, ...] = ()
     reference_psf: Array | None = None
     comparison_mode: str = "common_plane"
-    comparison_target: Array | None = None
-
-    @property
-    def matched_psf(self) -> Array:
-        """Convenience alias for the transformed source PSF."""
-        return self.matched_source
 
 
 class MatchingMethod(Protocol):

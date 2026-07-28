@@ -1,0 +1,70 @@
+# Reproducible demo benchmarks.  Adding or retuning a demo means editing this
+# file, not the code: `presets.py` only knows how to read it.
+#
+# Keys per demo
+#   data_dir            where the PSF files live, relative to the repo root
+#   loader              "epsf" (extract from images), "tabulated" (instrument
+#                       model on the native grid), or "rebinned" (resample both
+#                       models onto a common grid)
+#   source, target      file names inside data_dir
+#   stamp_size          odd side length of the stamp the fit sees; the
+#                       "tabulated" loader crops to it, "rebinned" rebins onto it
+#   cross_kernel_shape  kernel side length for the cross-convolution baseline
+#   [<demo>.dfpsf]      overrides for DFPSF_DEFAULTS in presets.py -- any
+#                       DoubleKernelMethod keyword, e.g. n_steps, cen, sig_max
+#   [<demo>.options]    loader-specific settings
+
+[demo1]
+data_dir = "demo/data/demo1"
+loader = "epsf"
+source = "oiii_cut.fits"
+target = "cont_cut.fits"
+
+[demo2]
+data_dir = "demo/data/demo2"
+loader = "tabulated"
+source = "PSF-model-bullseye-dragonfly-g.fits"
+target = "wise-w3-psf-wpro-09x09-05x05-resampled.fits"
+# 61 x 61 rather than the native 87 x 87: the Dragonfly g model carries 99.9% of
+# its flux inside r < 20 px and is zero beyond r ~= 32, so the outer annulus only
+# adds noise and FFT cost.  The crop is bounded by WISE W3, whose diffraction
+# spikes and halo do fill the stamp and are what the encircled-energy comparison
+# cares about; 61 keeps 96.6% of its flux.
+stamp_size = 61
+cross_kernel_shape = 21
+
+[demo2.dfpsf]
+cen = 9
+# Dragonfly g has an RMS radius of 1.96 px against WISE's 5.42, so the kernel
+# must supply sqrt(5.42^2 - 1.96^2) = 5.05 px of blur.  dfpsf's default 2.0 px
+# ceiling makes that impossible and the fit compensates with a flat additive
+# pedestal instead; 8.0 leaves headroom.  (demo1 needs no blur at all -- its
+# source is the broader PSF -- so it keeps the default.)
+sig_max = 8.0
+
+[demo3]
+data_dir = "demo/data/demo3"
+loader = "rebinned"
+source = "STDPSF_ACSWFC_F814W_SM4.fits"
+target = "IRAC.EXTPRF.5X.070704/IRAC.1.EXTPRF.5X.070704.fits"
+# 121 px on IRAC's 0.24"/px grid spans 29", capturing ~97.5% of the IRAC curve of
+# growth while keeping the fits tractable.
+stamp_size = 121
+cross_kernel_shape = 21
+
+[demo3.options]
+# Sampling of the two published models, in arcsec/pixel.  The HST library is 4x
+# supersampled relative to the 0.05"/px ACS/WFC detector; the IRAC
+# high-dynamic-range extended PRF is on 0.24" (0.2 IRAC) pixels.  IRAC's grid is
+# the common one, so its model is rebinned onto itself, i.e. left untouched.
+source_scale = 0.0125
+target_scale = 0.24
+
+[demo3.dfpsf]
+# HST has an RMS radius of 0.37 px on the common grid against IRAC's 8.84,
+# needing sqrt(8.84^2 - 0.37^2) = 8.83 px of blur -- far above the 2.0 px default
+# and above demo2's 8.0; 15.0 leaves headroom.  cen=30 gives a 61 x 61 kernel,
+# +/-3.4 sigma, truncating ~0.3% of the Gaussian (absorbed by the kernel's
+# renormalization).
+cen = 30
+sig_max = 15.0

@@ -9,15 +9,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .plotting import (
-    plot_comparison_summary,
-    plot_encircled_energy,
-    plot_fourier_residuals,
-    plot_psfs,
-    plot_radial_profiles,
-    plot_radial_residuals,
-    plot_residuals,
-)
+from .plotting import plot_encircled_energy, plot_fourier_residuals, plot_psfs, plot_radial_profiles, plot_radial_residuals, plot_residuals
 
 if TYPE_CHECKING:
     from .benchmark import BenchmarkRun
@@ -33,28 +25,31 @@ def write_report(run: "BenchmarkRun", output_dir: str | Path) -> Path:
     if run.reference_psf is not None:
         np.save(output / "reference_psf.npy", run.reference_psf)
     for name, result in run.results.items():
-        if result.source_kernel is not None:
-            np.save(kernels / f"{name}_source.npy", result.source_kernel)
-        if result.target_kernel is not None:
-            np.save(kernels / f"{name}_target.npy", result.target_kernel)
+        for side, kernel in (("source", result.source_kernel), ("target", result.target_kernel)):
+            if kernel is not None:
+                np.save(kernels / f"{name}_{side}.npy", kernel)
         np.save(matched / f"{name}_source.npy", result.matched_source)
         np.save(matched / f"{name}_target.npy", result.matched_target)
-    plot_comparison_summary(run.source_psf, run.target_psf, run.results, str(figures / "comparison_summary.pdf"))
+
+    # With a reference PSF the methods homogenize onto it, so the profile plots
+    # compare against the reference rather than the original target.
+    comparison = run.target_psf if run.reference_psf is None else run.reference_psf
+    label = "target" if run.reference_psf is None else "reference"
     plot_psfs(run.source_psf, run.target_psf, run.results, str(figures / "psfs.pdf"))
     plot_residuals(run.results, str(figures / "residuals.pdf"))
-    comparison = run.target_psf if run.reference_psf is None else run.reference_psf
-    comparison_label = "target" if run.reference_psf is None else "reference"
-    plot_radial_profiles(comparison, run.results, str(figures / "radial_profiles.pdf"), target_label=comparison_label)
     plot_radial_residuals(run.results, str(figures / "radial_residuals.pdf"))
-    plot_encircled_energy(comparison, run.results, str(figures / "encircled_energy.pdf"), target_label=comparison_label)
     plot_fourier_residuals(run.results, str(figures / "fourier.pdf"))
+    plot_radial_profiles(comparison, run.results, str(figures / "radial_profiles.pdf"), target_label=label)
+    plot_encircled_energy(comparison, run.results, str(figures / "encircled_energy.pdf"), target_label=label)
+
     manifest = {
-        "methods": list(run.results),
-        "method_labels": {name: str(result.metadata.get("display_name", name)) for name, result in run.results.items()},
-        "config": asdict(run.config),
+        "comparison_mode": run.comparison_mode,
         "shape": list(run.source_psf.shape),
+        "config": asdict(run.config),
+        # Each method's settings as it actually ran, including any values it
+        # fitted: enough to reproduce the run from the report alone.
+        "methods": {name: dict(result.metadata) for name, result in run.results.items()},
     }
-    manifest["comparison_mode"] = run.comparison_mode
     (output / "summary.json").write_text(json.dumps(run.summary(), indent=2, default=str) + "\n")
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str) + "\n")
     return output

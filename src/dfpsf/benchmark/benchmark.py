@@ -42,9 +42,7 @@ class BenchmarkRun:
         return "common_resolution" if self.reference_psf is not None else "common_plane"
 
     def summary(self) -> dict[str, object]:
-        summary: dict[str, object] = {"methods": self.metrics.to_dict(orient="records")}
-        summary["comparison_mode"] = self.comparison_mode
-        return summary
+        return {"comparison_mode": self.comparison_mode, "methods": self.metrics.to_dict(orient="records")}
 
 
 @dataclass
